@@ -55,6 +55,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - Checked at 1280 and 360 px in headless Chrome, not on a real phone.
 - **Deploy** (2026-12-31): `./deploy.sh` (`--dry-run` only shows it) tests and builds the last commit and syncs `dist/` to Hostpoint,
   https://flieg-simi-flieg.kimiyu.ch. Server settings (https, caching, compression, noindex) are in `public/.htaccess`.
+- **It's called «Flieg Simi Flieg»** (Marcel, 2026-12-31): title, description, canonical and OG tags in `index.html`; `favicon.svg` (the .ico and
+  `apple-touch-icon.png` are made from it) and `og.jpg` (a picture out of the game, without the hill's name) in `public/`.
 
 ## Next
 
