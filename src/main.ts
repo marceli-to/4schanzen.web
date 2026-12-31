@@ -22,7 +22,7 @@ const PHONE = matchMedia('(pointer: coarse)').matches;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** a new name when the jumping changes so much that old distances don't compare (2: the wind) */
 const BEST = `4schanzen.best2.${OBERSTDORF.name}`;
-/** jumps made; the first few say which way to lean */
+/** jumps made; the first few say which way to lean, and have no wind from the side */
 const JUMPS = '4schanzen.jumps';
 const TEACH = 3;
 
@@ -49,7 +49,7 @@ input.onRestart = () => restart();
 // as if the key was pressed: Enter on the button does both, and must count once
 hud.onAgain = () => input.again();
 
-const newJump = () => new Jump(hill, Math.random, new Wind(Math.random, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 }));
+const newJump = () => new Jump(hill, Math.random, new Wind(Math.random, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 }, AUTO || !!WIND || jumps >= TEACH));
 let jumps = Number(localStorage.getItem(JUMPS)) || 0;
 let best = Number(localStorage.getItem(BEST)) || 0;
 let jump = newJump();

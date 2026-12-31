@@ -9,12 +9,12 @@ export interface Air {
 /** how windy it is; m/s and m */
 export const W = {
 	along: [-1.8, 0.6],
-	side: 1.1,
+	side: 0.55,
 	/** the gusts: one in each of these stretches (m from the edge) */
 	gusts: [[24, 52], [58, 86], [92, 122]],
 	reach: [11, 18],
 	gustAlong: [0.4, 1.3],
-	gustSide: [1.2, 3.2],
+	gustSide: [0.6, 1.6],
 	/** it also changes while time goes by */
 	slow: 0.3,
 } as const;
@@ -26,8 +26,8 @@ export class Wind {
 	private readonly slow: number;
 	private readonly gusts: { x: number; reach: number; along: number; side: number }[];
 
-	/** `fixed`: this wind and no other, without gusts */
-	constructor(random: () => number = Math.random, fixed?: Air) {
+	/** `fixed`: this wind and no other, without gusts; `across` false: only along the hill, for the first jumps */
+	constructor(random: () => number = Math.random, fixed?: Air, private readonly across = true) {
 		const between = ([a, b]: readonly [number, number]) => a + (b - a) * random();
 		const sign = () => (random() < 0.5 ? -1 : 1);
 		this.along = fixed ? fixed.along : between(W.along);
@@ -48,6 +48,7 @@ export class Wind {
 			air.along += g.along * f;
 			air.side += g.side * f;
 		}
+		if (!this.across) air.side = 0;
 		return air;
 	}
 

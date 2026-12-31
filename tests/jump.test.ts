@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { autopilot, type Pilot } from '../src/game/autopilot';
-import { DT, Jump, T } from '../src/game/Jump';
+import { DT, Jump, type JumpInput, T } from '../src/game/Jump';
 import { scoreJump } from '../src/game/score';
 import { type Air, CALM, W, Wind } from '../src/game/Wind';
 import { Hill, OBERSTDORF } from '../src/world/Hill';
@@ -223,6 +223,34 @@ describe('the wind', () => {
 			return j.landing;
 		};
 		expect([0, 15, -15, 30, -30].map(land)).toEqual(['telemark', 'two-feet', 'two-feet', 'fall', 'fall']);
+	});
+	test('of the first jumps only blows along the hill, otherwise the same', () => {
+		const [all, along] = [new Wind(seeded(5)), new Wind(seeded(5), undefined, false)];
+		for (let x = 0; x < 140; x += 5) {
+			expect(along.at(x, x / 26)).toEqual({ along: all.at(x, x / 26).along, side: 0 });
+		}
+		expect(along.mean(0).side).toBe(0);
+	});
+	test('leaves a player up who only corrects one thing at a time', () => {
+		let falls = 0;
+		for (let seed = 1; seed <= 200; seed++) {
+			const j = new Jump(hill, seeded(seed * 7919), new Wind(seeded(seed * 7919)));
+			const told: JumpInput[] = [];
+			while (j.phase !== 'slide') {
+				if (j.phase !== 'air') {
+					j.step(autopilot(j), DT);
+					continue;
+				}
+				const tilted = Math.abs(j.tilt) > Math.abs(j.attack - T.best);
+				const both = j.advice && j.sideAdvice;
+				told.push({ lean: both && tilted ? 0 : j.advice, steer: both && !tilted ? 0 : j.sideAdvice, action: j.landNow() });
+				// 0.35 s late
+				j.step(told.length > 42 ? told.shift()! : { lean: 0, steer: 0, action: false }, DT);
+			}
+			if (j.landing === 'fall') falls++;
+		}
+		// nearly every second jump with twice the wind from the side
+		expect(falls / 200).toBeLessThan(0.28);
 	});
 	test('is never a jump in the air, and stays believable', () => {
 		for (let seed = 1; seed < 60; seed++) {
