@@ -10,12 +10,12 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - `?auto` jumps by itself, `?side` shows it from the side (to judge the poses).
   - `src/world/Hill.ts` the profile, `src/game/Jump.ts` the physics (every tuning value is in `T`), `src/player/poses.ts` the poses.
 - The jumper is Line's skier as a stand-in (`public/models/`, CC0, from `../line.web`), without poles, its skis stretched.
-- The jumping ski's sheet is in `art/`; the jumper's isn't yet.
+- Both sheets (jumper, jumping ski) are in `art/` and good; the models aren't built yet.
 
 ## Next
 
 1. Marcel: play it. Is the take-off timing fair, does holding the angle feel good, is it fun? Then tune `T`.
-2. Marcel: the jumper's sheet (`art/SHEET-PROMPTS.md`). game-pack-generator: both models from `art/GENERATOR-JUMPER.md`, then the key poses.
+2. game-pack-generator: both models from `art/GENERATOR-JUMPER.md`, then the key poses.
 3. If it's fun: the real jumper, the other three hills, Line's snow, sky and trees.
 
 ## Decisions
