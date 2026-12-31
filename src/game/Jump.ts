@@ -29,10 +29,10 @@ export const T = {
 	/** just off the edge the body is still upright and comes forward at this rate (°, °/s) */
 	startAttack: 62,
 	startRate: -34,
-	/** the balance: it runs away from the best angle, the player holds it (°/s² per °, 1/s, °/s²) */
+	/** the balance: it runs away from the best angle, the player holds it (°/s² per °, 1/s, °/s²); less damping, and it tips on long after the key is let go */
 	unstable: 2.8,
-	damping: 1.6,
-	control: 95,
+	damping: 3,
+	control: 120,
 	gust: 25,
 	/** a change of the wind along the hill tips the body (°/s per m/s) */
 	kick: 13,

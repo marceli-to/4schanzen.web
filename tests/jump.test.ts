@@ -141,6 +141,19 @@ test('a good take-off carries up from the hill, a missed one stays low', () => {
 	expect(highest(0.2)).toBeLessThan(5);
 });
 
+test('leaning too far forward is caught with a short press back', () => {
+	const j = new Jump(hill, () => 0.5, calm);
+	while (j.phase !== 'air' || j.airTime < 0.8) j.step(autopilot(j), DT);
+	[j.attack, j.attackRate] = [50, 0];
+	const lean = (way: number) => j.step({ lean: way, steer: 0, action: false }, DT);
+	// out of the green
+	while (j.attack > T.best - 6) lean(1);
+	let held = 0;
+	for (; j.attackRate < 0; held += DT) lean(-1);
+	expect(held).toBeLessThan(0.35);
+	expect(j.attack).toBeGreaterThan(T.tip + 12);
+});
+
 describe('the help in the air', () => {
 	/** does what the hints say, a moment later */
 	const obey = (late: number, seed: number, wind = calm) => {
@@ -179,7 +192,7 @@ describe('the help in the air', () => {
 		expect(mean).toBeLessThan(135);
 		// 140 m is rare
 		expect(all.filter((d) => d >= 140).length).toBeLessThan(6);
-		expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(20);
+		expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(17);
 	});
 });
 

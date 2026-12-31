@@ -29,7 +29,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - Which way to lean is only said in the first three jumps (`TEACH`); when to land, always.
   - None from the side in the first three jumps (`TEACH`), except with `?auto` or `?wind`.
   - The side wind was halved (Marcel: too difficult). Simulated players who correct one gauge at a time (the one further off), 500 jumps each,
-    reacting 0.35 s late, fell in 49 % of jumps before and in about 19 % now; good ones (0.27 s) in 27 % and 5 %. Who corrects both at once hardly
+    reacting 0.35 s late, fell in 49 % of jumps before and in about 19 % now; good ones (0.27 s) in 27 % and 5 %. With the steadier lean (see Decisions) both hardly
+    fall any more, beginners (0.45 s) in 14 %. Who corrects both at once hardly
     falls either way, so tune with the one-at-a-time player (`tests/jump.test.ts`). The wind along the hill hardly causes falls.
 - **The fall is a tumble in code** (2026-12-31): `src/player/Tumble.ts`, every number in `F`. Two kinds (`Jump.fallKind`): tipped over in the air
   = somersaults, landed too late = the legs give way, then rolls. The skis come off, bounce and slide on their own (`LooseSki`).
@@ -70,6 +71,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   landing angle 35.5°. Not found, so chosen within the norm: r1, h/n, βP, rL, r2, the outrun. Sources differ on the inrun
   (99 or 108 m; 99 used: it gives 92.6 km/h, published 93.2).
 - **Lift and drag are tuned, not measured:** a perfect jump in still air is about 135 m, 140 m needs wind from the front (hill record 143.5 to 144.5 m).
+- **The lean stops soon after the key is let go** (`damping` 1.6 → 3, `control` 95 → 120; Marcel, 2026-12-31): stopping it out of the green took
+  0.45 s of the other key, now 0.25 s. The tilt to the side (`tiltDamping`, `steer`) still coasts as before.
 - **The take-off pushes harder than real** (`popMin`, `popMax`, 1.4 to 3.1 m/s, real about 2.5; Marcel, 2026-12-31: 2.5 was flat, 3.8 too much).
   With less lift (`liftMax` 0.83 → 0.805) the distances stay about the same. Less lift also means less wind in the distance, so no further that way.
   The camera stays below for the first 1.6 s (`RISE` in `src/main.ts`), or the climb can't be seen from behind; not with reduced motion.
