@@ -12,37 +12,80 @@ const at = (deg: number) => Math.min(100, Math.max(0, ((deg - SHOW[0]) / (SHOW[1
 const TILT = 40;
 const across = (deg: number) => Math.min(100, Math.max(0, 50 + (deg / TILT) * 50));
 
-const LANDINGS = { telemark: 'Telemark', 'two-feet': 'Beidbeinig gelandet', fall: 'Sturz' };
+const LANDINGS = { telemark: 'Telemark', 'two-feet': 'Beidbeinig', fall: 'Sturz' };
+/** ° round the best angle that count as good */
+const GOOD = 6;
+
+/** a curved bar with a green zone and a marker, drawn round 0,0 (the viewBox in index.html shows the part it needs) */
+class Gauge {
+	private marker: SVGGElement;
+
+	/** r: radius; mid: the direction of its middle (°); way: +1 when 0 to 100 % goes clockwise; span: ° from 0 to 100 % */
+	constructor(private el: Element, private r: number, private mid: number, private way: 1 | -1, private span: number, from: number, to: number) {
+		const end = span / 2 + 9;
+		const track = this.arc(mid - end, mid + end);
+		const [a, b] = [this.angle(from), this.angle(to)].sort((p, q) => p - q) as [number, number];
+		const chevron = (deg: number, flip: 1 | -1) =>
+			`<path class="chevron" transform="rotate(${deg}) translate(${r} 0) scale(1 ${flip})" d="M-3.5-1.5 0 2 3.5-1.5" />`;
+		el.innerHTML = `<path class="rim" d="${track}" /><path class="track" d="${track}" /><path class="zone" d="${this.arc(a, b)}" />
+			${chevron(mid - end + 2, -1)}${chevron(mid + end - 2, 1)}<g class="marker"><path d="M${r - 9} 0H${r + 9}" /></g>`;
+		this.marker = el.querySelector<SVGGElement>('.marker')!;
+	}
+
+	set(percent: number, good: boolean) {
+		this.marker.setAttribute('transform', `rotate(${this.angle(percent).toFixed(2)})`);
+		this.el.classList.toggle('good', good);
+	}
+
+	private angle(percent: number) {
+		return this.mid + this.way * (percent / 100 - 0.5) * this.span;
+	}
+
+	private arc(from: number, to: number) {
+		const p = (deg: number) => `${(this.r * Math.cos((deg * Math.PI) / 180)).toFixed(2)} ${(this.r * Math.sin((deg * Math.PI) / 180)).toFixed(2)}`;
+		return `M${p(from)}A${this.r} ${this.r} 0 0 1 ${p(to)}`;
+	}
+}
 
 export class Hud {
 	private touch = matchMedia('(pointer: coarse)').matches;
 	/** says which way to lean: only in the first jumps */
 	teach = true;
+	/** the result's button */
+	onAgain: () => void = () => {};
+	private lean = new Gauge($('lean'), 96, 0, 1, 76, at(T.best - GOOD), at(T.best + GOOD));
+	private tilt = new Gauge($('tilt'), 120, 90, -1, 48, across(-GOOD), across(GOOD));
+	private said = '';
 
 	constructor() {
-		const good = document.querySelector<HTMLElement>('.bar .good')!;
-		good.style.top = `${at(T.best - 6)}%`;
-		good.style.height = `${at(T.best + 6) - at(T.best - 6)}%`;
-		const level = document.querySelector<HTMLElement>('#tilt .good')!;
-		level.style.left = `${across(-6)}%`;
-		level.style.right = `${across(-6)}%`;
+		$('result').addEventListener('click', (e) => {
+			if ((e.target as Element).closest('button')) this.onAgain();
+		});
 	}
 
 	update(j: Jump) {
-		$('speed').textContent = String(Math.round(j.speed * 3.6));
 		const air = j.phase === 'air';
-		$('distance-line').hidden = !j.landing;
-		$('distance').textContent = num(j.distance);
-		$('angle').hidden = $('tilt').hidden = $('flown').hidden = !air;
-		if (air) $('flown').textContent = `${Math.round(Math.max(0, j.hill.distanceAt(j.x)))} m`;
-		$('hint').classList.toggle('air', air);
-		$('needle').style.top = `${at(j.attack)}%`;
-		$('tilt-needle').style.left = `${across(j.tilt)}%`;
+		// after the landing the distance takes the speed's place, until the result has it
+		$('speed-line').hidden = j.phase === 'done';
+		$('speed').textContent = j.landing ? num(j.distance) : String(Math.round(j.speed * 3.6));
+		$('unit').textContent = j.landing ? 'm' : 'km/h';
+		$('lean').toggleAttribute('hidden', !air);
+		$('tilt').toggleAttribute('hidden', !air);
+		$('flown').hidden = !air;
+		if (air) {
+			$('metres').textContent = String(Math.round(Math.max(0, j.hill.distanceAt(j.x))));
+			this.lean.set(at(j.attack), Math.abs(j.attack - T.best) <= GOOD);
+			this.tilt.set(across(j.tilt), Math.abs(j.tilt) <= GOOD);
+		}
 		this.wind(j);
-		// written only when it changes: it's read out
-		const hint = this.hint(j);
-		if ($('hint').textContent !== hint) $('hint').textContent = hint;
+		$('hint').classList.toggle('air', air);
 		$('hint').classList.toggle('now', j.landNow());
+		// written only when it changes: it's read out
+		const { key, text } = hintFor(j, this.touch, this.teach);
+		if (this.said !== key + text) {
+			this.said = key + text;
+			$('hint').innerHTML = `${key ? `<kbd>${key}</kbd> ` : ''}${text}`;
+		}
 	}
 
 	/** the arrow goes the way the air does, seen from above with the flight going up; a moment ahead, so there's time */
@@ -67,46 +110,46 @@ export class Hud {
 		style.setProperty('--r', `${r.toFixed(1)}px`);
 	}
 
-	private hint(j: Jump) {
-		const press = this.touch ? 'Rechts tippen' : 'Leertaste';
-		if (j.phase === 'bar') return `${press}: los`;
-		if (j.phase === 'inrun') return j.popT < 0 ? `${press}: Absprung, kurz vor der Kante` : '';
-		if (j.phase === 'air' && j.landT < 0) {
-			if (j.landNow()) return `${press}: landen!`;
-			if (!this.teach) return '';
-			if (j.sideAdvice && Math.abs(j.tilt) > Math.abs(j.attack - T.best)) return this.sideHint(j.sideAdvice);
-			if (j.advice > 0) return this.touch ? 'Links nach oben ziehen: nach vorne' : '↑ nach vorne lehnen';
-			if (j.advice < 0) return this.touch ? 'Links nach unten ziehen: zurück' : '↓ zurücklehnen';
-			if (j.sideAdvice) return this.sideHint(j.sideAdvice);
-			return 'Gut so, Lage halten';
-		}
-		return '';
-	}
-
-	private sideHint(way: -1 | 1) {
-		if (this.touch) return `Links ziehen: nach ${way > 0 ? 'rechts' : 'links'}`;
-		return way > 0 ? '→ nach rechts lehnen' : '← nach links lehnen';
-	}
-
 	result(j: Jump | null, score?: Score, best = 0) {
 		const el = $('result');
 		el.hidden = !j;
 		if (!j || !score) return;
 		const sorted = [...score.marks].sort((a, b) => a - b);
 		const out = [score.marks.indexOf(sorted[0]!), score.marks.lastIndexOf(sorted[4]!)];
-		const marks = score.marks.map((m, i) => (out.includes(i) ? `<s>${num(m)}</s>` : num(m))).join(' &nbsp;');
+		const marks = score.marks.map((m, i) => `<li>${out.includes(i) ? `<s>${num(m)}</s>` : num(m)}</li>`).join('');
+		const notes = [best ? `Bestweite ${num(best)} m` : '', this.touch ? '' : 'R: jederzeit neu starten'].filter(Boolean).join(' · ');
 		el.innerHTML = `
-			<h1>${num(score.distance)} m</h1>
+			<header><h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1><p class="landing ${j.landing}">${LANDINGS[j.landing!]}</p></header>
 			<dl>
-				<dt>Landung</dt><dd>${LANDINGS[j.landing!]}</dd>
 				<dt>Absprung</dt><dd>${popText(j)}</dd>
 				<dt>Weite</dt><dd>${num(score.distancePoints)}</dd>
 				<dt>Haltung</dt><dd>${num(score.stylePoints)}</dd>
 			</dl>
-			<p>${marks}</p>
-			<dl class="total"><dt>Punkte</dt><dd>${num(score.total)}</dd></dl>
-			<p>${best ? `Bestweite ${num(best)} m. ` : ''}${this.touch ? 'Rechts tippen: nochmals' : 'Leertaste: nochmals (R: jederzeit)'}</p>`;
+			<ul aria-label="Haltungsnoten">${marks}</ul>
+			<footer><p class="big"><b>${num(score.total)}</b> <span>Punkte</span></p>
+			<button type="button">Nochmals${this.touch ? '' : ' <kbd>Leertaste</kbd>'}</button></footer>
+			${notes ? `<p class="notes">${notes}</p>` : ''}`;
 	}
+}
+
+/** what to do now; key: the key to press, drawn as a cap (none on touch, there the words say it) */
+export function hintFor(j: Jump, touch: boolean, teach: boolean): { key: string; text: string } {
+	const say = (key: string, text: string, onTouch: string) => (touch ? { key: '', text: onTouch } : { key, text });
+	const none = { key: '', text: '' };
+	if (j.phase === 'bar') return say('Leertaste', 'Los', 'Rechts tippen: los');
+	if (j.phase === 'inrun') return j.popT < 0 ? say('Leertaste', 'Absprung, kurz vor der Kante', 'Rechts tippen: Absprung, kurz vor der Kante') : none;
+	if (j.phase !== 'air' || j.landT >= 0) return none;
+	if (j.landNow()) return say('Leertaste', 'Landen!', 'Rechts tippen: landen!');
+	if (!teach) return none;
+	const side = () => {
+		const way = j.sideAdvice > 0 ? 'rechts' : 'links';
+		return say(j.sideAdvice > 0 ? '→' : '←', `nach ${way} lehnen`, `Links ziehen: nach ${way}`);
+	};
+	if (j.sideAdvice && Math.abs(j.tilt) > Math.abs(j.attack - T.best)) return side();
+	if (j.advice > 0) return say('↑', 'nach vorne lehnen', 'Links nach oben ziehen: nach vorne');
+	if (j.advice < 0) return say('↓', 'zurücklehnen', 'Links nach unten ziehen: zurück');
+	if (j.sideAdvice) return side();
+	return { key: '', text: 'Gut so, Lage halten' };
 }
 
 function popText(j: Jump) {

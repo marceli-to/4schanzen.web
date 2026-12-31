@@ -11,23 +11,16 @@
 	<body>
 		<canvas id="game" aria-label="Skispringen, Schanze Oberstdorf"></canvas>
 		<div id="hud">
-			<div class="numbers">
-				<p><b id="speed">0</b> km/h</p>
-				<p id="distance-line" hidden><b id="distance">0</b> m</p>
-			</div>
-			<div id="angle" hidden aria-hidden="true">
-				<span>↑ vorne</span>
-				<div class="bar"><i class="good"></i><i id="needle"></i></div>
-				<span>↓ hinten</span>
-			</div>
-			<div id="wind" aria-hidden="true">
-				<svg viewBox="0 0 24 24" width="36" height="36"><path id="wind-arrow" d="M12 2 19 11h-4.5v11h-5V11H5z" /></svg>
+			<p id="speed-line" class="big"><b id="speed">0</b> <span id="unit">km/h</span></p>
+			<div id="wind" class="glass pill" aria-hidden="true">
+				<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="19" /><path id="wind-arrow" d="M20 8 27 18h-4.5v13h-5V18H13z" /></svg>
 				<p><b id="wind-along"></b><span id="wind-side"></span></p>
 			</div>
-			<div id="tilt" hidden aria-hidden="true"><i class="good"></i><i id="tilt-needle"></i></div>
-			<p id="flown" hidden aria-hidden="true"></p>
-			<p id="hint" role="status"></p>
-			<section id="result" hidden aria-live="polite"></section>
+			<svg id="lean" class="gauge" viewBox="54 -84 56 168" width="56" height="168" hidden aria-hidden="true"></svg>
+			<svg id="tilt" class="gauge" viewBox="-78 88 156 46" width="156" height="46" hidden aria-hidden="true"></svg>
+			<p id="flown" class="big" hidden aria-hidden="true"><b id="metres">0</b> <span>m</span></p>
+			<p id="hint" class="glass pill" role="status"></p>
+			<section id="result" class="glass" aria-label="Resultat" hidden aria-live="polite"></section>
 		</div>
 		<script type="module" src="/src/main.ts"></script>
 	</body>

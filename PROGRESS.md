@@ -40,15 +40,16 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - The start bar (`BAR` in `src/render/Inrun.ts`) is placed to the `jump_sit` pose.
   - `tests/jumper.test.ts` runs the real model through whole jumps: boots on the skis, seat on the bar.
   - Files as delivered, with JUMPER.md: `resources/models/`. The game loads the copies in `public/models/`.
+- **The HUD is glass** (2026-12-31): `src/ui/Hud.ts`, `src/style.css`, after Line's (glass, pills, key caps, text shadow), but darker
+  (60 % shade, Line's has 32 %), because white type has to stand on bright snow. Blurred only where it stands still.
+  - Speed without a box; after the landing the distance takes its place, until the result card has it.
+  - In the air two curved gauges by the jumper (`Gauge`): lean beside them, tilt under the skis. `hintFor` says what to do, the key as a cap.
+  - The result has a real button (`onAgain`); on a phone the card is low, clear of the jumper, fallen or not.
+  - Checked at 1280 and 360 px in headless Chrome, not on a real phone.
 
 ## Next
 
-1. **A nicer HUD** (Marcel, 2026-12-31: the next session). Now it's plain white boxes: `index.html` (`#hud`), `src/ui/Hud.ts`, `src/style.css`.
-   - What it shows: speed, distance, wind (arrow, along, side); in the air by the jumper: metres flown, lean bar, tilt bar, hint; at the end the result card.
-   - The bars and the hint follow the jumper on the screen (`Hud.place`), so the eyes stay on them. Keep that, or have a good reason.
-   - It has to work at 360 px width, with touch, and over bright snow. The fallen jumper lies above the result card on a phone (`follow` in `src/main.ts`).
-   - To look at it: `?auto`, `?fall=late`, `?wind=-2,1.5`.
-   Then the wind's difficulty: definitely harder now, perhaps too hard with the side wind; left as it is for now (`sideGust`, `steer` in `T`, `gustSide` in `W`).
+1. The wind's difficulty: definitely harder now, perhaps too hard with the side wind; left as it is for now (`sideGust`, `steer` in `T`, `gustSide` in `W`).
 2. Wind, the rest of the plan: waiting on the bar for a good moment (traffic light, limited time), and wind points in the score.
    Perhaps the fallen jumper sits up at the end (needs a pose from the generator).
 3. Check it on a phone (touch, frame rate).
@@ -71,4 +72,5 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **A fall is over within 5.5 s too** (`T.fallTime`; Marcel, 2026-12-31): after a short jump it brakes harder, and may come to rest on the slope.
 - **The sun stands ahead and to the right, not where it is in Oberstdorf:** from behind, the landing hill would be in shade.
 - **Production dependency `postprocessing`,** the same version as Line's, for bloom, grading and tone mapping.
+- **Fonts: Inter for text (as Line), Barlow Condensed for the numbers** (Marcel, 2026-12-31), not Line's serif: a sports broadcast, not freeriding.
 - **Plain Vite, TypeScript and three.js, no server** until something needs one.

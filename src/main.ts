@@ -46,6 +46,8 @@ const wind = new WindSound();
 input.onGesture = () => wind.start();
 input.onMute = () => (wind.muted = !wind.muted);
 input.onRestart = () => restart();
+// as if the key was pressed: Enter on the button does both, and must count once
+hud.onAgain = () => input.again();
 
 const newJump = () => new Jump(hill, Math.random, new Wind(Math.random, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 }));
 let jumps = Number(localStorage.getItem(JUMPS)) || 0;
