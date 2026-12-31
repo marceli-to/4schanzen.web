@@ -69,6 +69,24 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 .gauge.good .zone { opacity: 1; }
 .gauge.good .marker { filter: drop-shadow(0 0 3px #8dffca); }
 
+/* the thumbs' controls (Touch.ts): the stick rests low on the left until a thumb lands somewhere on that half */
+#stick { position: absolute; left: calc(max(24px, env(safe-area-inset-left)) + 60px); top: calc(100% - max(32px, env(safe-area-inset-bottom)) - 60px); width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 2px solid rgb(255 255 255 / 0.55); border-radius: 50%; background: rgb(var(--shade) / 0.35); opacity: 0.75; }
+#stick.held { opacity: 1; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgb(255 255 255 / 0.85); box-shadow: 0 2px 10px rgb(var(--shade) / 0.5); transform: translate(var(--dx, 0), var(--dy, 0)); }
+/* which way it should go */
+#stick::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: solid #5fe3a8; border-width: 5px 5px 0 0; opacity: 0; filter: drop-shadow(0 0 2px rgb(var(--shade) / 0.9)); }
+#stick[data-way='up']::after { opacity: 1; transform: translateY(-74px) rotate(-45deg); }
+#stick[data-way='right']::after { opacity: 1; transform: translateX(74px) rotate(45deg); }
+#stick[data-way='down']::after { opacity: 1; transform: translateY(74px) rotate(135deg); }
+#stick[data-way='left']::after { opacity: 1; transform: translateX(-74px) rotate(-135deg); }
+#action { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom)); width: 104px; height: 104px; padding: 0; border: 2px solid rgb(255 255 255 / 0.55); border-radius: 50%; background: rgb(var(--shade) / 0.6); color: #fff; font: 500 16px/1.2 Inter, system-ui, sans-serif; pointer-events: auto; touch-action: none; }
+#action:active { background: rgb(var(--shade) / 0.85); }
+#action.now { border-color: #fff; background: #177a4b; font-size: 18px; animation: pulse 0.35s ease-out; }
+/* clear of the thumbs: over the controls, and in the air over the metres */
+.touch #hint:not(.air) { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 124px); }
+.touch #round { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 40px); left: 24px; max-width: calc(100vw - 176px); transform: none; text-align: left; }
+.touch #hint.air { top: calc(var(--y) - var(--ring) * 0.94 - 54px); transform: translate(-50%, -100%); }
+
 #result { position: absolute; left: var(--edge); bottom: var(--edge); width: min(340px, calc(100vw - 2 * var(--edge))); padding: 24px; font-variant-numeric: tabular-nums; }
 #result h1 { font-size: 66px; font-weight: 500; line-height: 0.9; }
 #result dt { color: rgb(255 255 255 / 0.8); }
@@ -116,6 +134,6 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 	#result button { min-height: 44px; margin-top: 12px; padding: 0 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-	#hint.now { animation: none; }
+	#hint.now, #action.now { animation: none; }
 	#ring.closing #closing { transform: none; }
 }

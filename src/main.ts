@@ -11,6 +11,7 @@ import { type Ticket, Records } from './records';
 import { World } from './render/World';
 import { Fullscreen } from './ui/fullscreen';
 import { Hud } from './ui/Hud';
+import { Touch } from './ui/Touch';
 import { Hill, OBERSTDORF } from './world/Hill';
 
 const params = new URLSearchParams(location.search);
@@ -50,6 +51,7 @@ scene.add(jumper.root);
 const input = new Input(canvas);
 const hud = new Hud();
 const fullscreen = new Fullscreen();
+const touch = new Touch(input);
 const wind = new WindSound();
 input.onGesture = () => wind.start();
 input.onMute = () => (wind.muted = !wind.muted);
@@ -219,6 +221,7 @@ function frame(now: number) {
 	look.project(camera);
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
+	touch.update(jump, hud.teach);
 	fullscreen.show(jump.phase === 'bar' || jump.phase === 'done');
 	wind.update(jump.speed, jump.phase === 'air', jump.phase === 'air' ? jump.wind.gust(jump.x + jump.vx * 0.5) : 0);
 	world.render(dt, jump, pos, slope, jumper.tumble);

@@ -161,22 +161,22 @@ export class Hud {
 	}
 }
 
-/** what to do now; key: the key to press, drawn as a cap (none on touch, there the words say it) */
+/** what to do now; key: the key to press, drawn as a cap (none on touch: there the stick and the button show it, Touch.ts) */
 export function hintFor(j: Jump, touch: boolean, teach: boolean): { key: string; text: string } {
 	const say = (key: string, text: string, onTouch: string) => (touch ? { key: '', text: onTouch } : { key, text });
 	const none = { key: '', text: '' };
-	if (j.phase === 'bar') return say('Leertaste', 'Los', 'Rechts tippen: los');
-	if (j.phase === 'inrun') return j.popT < 0 ? say('Leertaste', 'Absprung, kurz vor der Kante', 'Rechts tippen: Absprung, kurz vor der Kante') : none;
+	if (j.phase === 'bar') return say('Leertaste', 'Los', '');
+	if (j.phase === 'inrun') return j.popT < 0 ? say('Leertaste', 'Absprung, kurz vor der Kante', 'Absprung kurz vor der Kante') : none;
 	if (j.phase !== 'air' || j.landT >= 0) return none;
-	if (j.landNow()) return say('Leertaste', 'Landen!', 'Rechts tippen: landen!');
+	if (j.landNow()) return say('Leertaste', 'Landen!', 'Landen!');
 	if (!teach) return none;
 	const side = () => {
 		const way = j.sideAdvice > 0 ? 'rechts' : 'links';
-		return say(j.sideAdvice > 0 ? '→' : '←', `nach ${way} lehnen`, `Links ziehen: nach ${way}`);
+		return say(j.sideAdvice > 0 ? '→' : '←', `nach ${way} lehnen`, `nach ${way} lehnen`);
 	};
 	if (j.sideAdvice && Math.abs(j.tilt) > Math.abs(j.attack - T.best)) return side();
-	if (j.advice > 0) return say('↑', 'nach vorne lehnen', 'Links nach oben ziehen: nach vorne');
-	if (j.advice < 0) return say('↓', 'zurücklehnen', 'Links nach unten ziehen: zurück');
+	if (j.advice > 0) return say('↑', 'nach vorne lehnen', 'nach vorne lehnen');
+	if (j.advice < 0) return say('↓', 'zurücklehnen', 'zurücklehnen');
 	if (j.sideAdvice) return side();
 	return { key: '', text: 'Gut so, Lage halten' };
 }

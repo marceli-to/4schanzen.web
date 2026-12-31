@@ -4,9 +4,9 @@ import { hintFor } from '../src/ui/Hud';
 
 const jump = (over: object) => ({ phase: 'air', landT: -1, popT: -1, tilt: 0, attack: T.best, advice: 0, sideAdvice: 0, landNow: () => false, ...over }) as unknown as Jump;
 
-test('the hint names the key, on touch the gesture', () => {
+test('the hint names the key, on touch the button says it', () => {
 	expect(hintFor(jump({ phase: 'bar' }), false, true)).toEqual({ key: 'Leertaste', text: 'Los' });
-	expect(hintFor(jump({ phase: 'bar' }), true, true)).toEqual({ key: '', text: 'Rechts tippen: los' });
+	expect(hintFor(jump({ phase: 'bar' }), true, true)).toEqual({ key: '', text: '' });
 	expect(hintFor(jump({ advice: 1 }), false, true).key).toBe('↑');
 	expect(hintFor(jump({ advice: -1 }), false, true).key).toBe('↓');
 });

@@ -8,7 +8,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   `npm install`, `npm run dev`, then https://4schanzen.web.test (or http://localhost:5191). `npm test`, `npm run build`.
   - Herd proxies the domain to the dev server, so it only works while that runs. Once per Mac:
     `herd proxy 4schanzen.web http://127.0.0.1:5191 --secure`.
-  - Keys: Space (start, take-off, landing), arrows (↑ / ↓ lean, ← / → tilt against the side wind), R (restart at any time), M (mute), F (full screen). Touch: drag on the left half (all four ways), tap on the right.
+  - Keys: Space (start, take-off, landing), arrows (↑ / ↓ lean, ← / → tilt against the side wind), R (restart at any time), M (mute), F (full screen). Touch: a stick on the left, a button on the right.
   - `?auto` jumps by itself, `?side` shows it from the side (to judge the poses), `?time=morning|noon|golden|overcast|night` changes the light.
   - `src/world/Hill.ts` the profile, `src/game/Jump.ts` the physics (every tuning value is in `T`), `src/player/Jumper.ts` the figure.
 - **The environment is in** (2026-12-31), as much of Line as fits: sky, clouds, light, snow, spruces, ski tracks, spray,
@@ -54,6 +54,9 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - The result card in three parts: the distance (with the best, or «Neue Bestweite»), how the jump went, the points as a sum with the marks
     beside «Haltung». R isn't mentioned any more. It has a real button (`onAgain`); on a phone the card is low, clear of the jumper, fallen or not.
   - «Vollbild» (`src/ui/fullscreen.ts`) is there before and after a jump only, so a tap for the landing can't hit it; not on iPhones, which can't.
+  - Touch (`src/ui/Touch.ts`, `follow` and `push` in `src/input.ts`): the stick appears where the thumb lands on the left half and its middle comes
+    along, so turning back works at once; small and stray pushes do nothing. The button says what it does (Los, Absprung, Landen); a tap anywhere
+    on the right half counts too. Hints are above the jumper, clear of the thumbs; in the first jumps an arrow at the stick shows the way.
   - Checked at 1280 and 360 px in headless Chrome, not on a real phone.
 - **Deploy** (2026-12-31): `./deploy.sh` (`--dry-run` only shows it) tests and builds the last commit and syncs `dist/` to Hostpoint,
   https://flieg-simi-flieg.kimiyu.ch. Server settings (https, caching, compression, noindex) are in `public/.htaccess`.
