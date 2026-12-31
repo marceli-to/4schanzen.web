@@ -70,6 +70,9 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   landing angle 35.5°. Not found, so chosen within the norm: r1, h/n, βP, rL, r2, the outrun. Sources differ on the inrun
   (99 or 108 m; 99 used: it gives 92.6 km/h, published 93.2).
 - **Lift and drag are tuned, not measured:** a perfect jump in still air is about 135 m, 140 m needs wind from the front (hill record 143.5 to 144.5 m).
+- **The take-off pushes harder than real** (`popMin`, `popMax`, 1.8 to 3.8 m/s, real about 2.5; Marcel, 2026-12-31: the flight path was flat).
+  With less lift (`liftMax` 0.83 → 0.78) the distances stay about the same. Less lift also means less wind in the distance, so no further that way.
+  The camera stays below for the first 1.6 s (`RISE` in `src/main.ts`), or the climb can't be seen from behind; not with reduced motion.
 - **The run-out brakes harder than real** (`T.brake`, 12 m/s²; Marcel, 2026-12-31): the result comes 4 to 5.5 s after the landing.
 - **A fall is over within 5.5 s too** (`T.fallTime`; Marcel, 2026-12-31): after a short jump it brakes harder, and may come to rest on the slope.
 - **The sun stands ahead and to the right, not where it is in Oberstdorf:** from behind, the landing hill would be in shade.

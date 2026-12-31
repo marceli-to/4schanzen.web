@@ -10,11 +10,11 @@ export const T = {
 	/** inrun: friction, and air drag in the crouch (1/m) */
 	friction: 0.03,
 	crouchDrag: 0.0021,
-	/** take-off: best pressed this long before the edge (s), how forgiving, the speed it gives off the table (m/s) */
+	/** take-off: best pressed this long before the edge (s), how forgiving, the speed it gives off the table (m/s; more than real, about 2.5, or the flight looks flat) */
 	popLead: 0.08,
 	popWidth: 0.08,
-	popMin: 1,
-	popMax: 2.5,
+	popMin: 1.8,
+	popMax: 3.8,
 	/** still counts this long after the edge (s) */
 	popGrace: 0.06,
 	/** air density / 2 / mass: times an area (m²), the drag or lift per v² */
@@ -23,7 +23,7 @@ export const T = {
 	best: 36,
 	stall: 82,
 	tip: 6,
-	liftMax: 0.83,
+	liftMax: 0.78,
 	dragMin: 0.45,
 	dragRise: 0.3,
 	/** just off the edge the body is still upright and comes forward at this rate (°, °/s) */

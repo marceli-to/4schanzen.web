@@ -26,6 +26,9 @@ const BEST = `4schanzen.best2.${OBERSTDORF.name}`;
 const JUMPS = '4schanzen.jumps';
 const TEACH = 3;
 
+/** the camera after a good take-off: s it lasts, m the eye and what it looks at stay below */
+const RISE = { time: 1.6, eye: 1.7, look: 1.5 };
+
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -109,6 +112,10 @@ function follow(dt: number) {
 	}
 	const slope = air ? jump.descent * 0.55 : down ? hill.slope(jump.x) : hill.inrun(jump.toEdge).angle;
 	to.y += Math.tan(slope) * to.z;
+	// off the table the camera stays below for a moment, or it would rise with the jumper and nobody saw them climb
+	const u = jump.airTime / RISE.time;
+	const below = air && !CALM && u < 1 ? jump.popQuality * Math.sin(Math.PI * Math.sqrt(u)) ** 2 : 0;
+	to.y -= RISE.eye * below;
 	to.add(pos);
 	const k = cut || (back && CALM) ? 1 : 1 - Math.exp(-(back ? 1.8 : air ? 7 : 9) * dt);
 	// it keeps up with the jumper; only its place around them is eased
@@ -118,7 +125,7 @@ function follow(dt: number) {
 	camera.position.copy(eye);
 	// on a tall screen the jumper stands (or, fallen, lies) over the result, not behind it
 	if (back) look.set(tall ? 0 : -1, tall ? (jump.landing === 'fall' ? -0.9 : 0.2) : 7, tall ? 0 : 30).add(pos);
-	else look.set(0, 1 - Math.tan(slope) * 7, -7).add(pos);
+	else look.set(0, 1 - Math.tan(slope) * 7 - RISE.look * below, -7).add(pos);
 	target.add(pos).sub(lastLook);
 	target.lerp(look, k);
 	lastLook.copy(pos);

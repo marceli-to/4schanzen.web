@@ -127,6 +127,20 @@ describe('the score', () => {
 	});
 });
 
+test('a good take-off carries up from the hill, a missed one stays low', () => {
+	const highest = (popOff: number) => {
+		const j = new Jump(hill, seeded(7), calm);
+		let max = 0;
+		while (j.phase !== 'slide') {
+			j.step(autopilot(j, { land: 0.6, popOff }), DT);
+			if (j.phase === 'air') max = Math.max(max, j.y - hill.height(j.x));
+		}
+		return max;
+	};
+	expect(highest(0)).toBeGreaterThan(7);
+	expect(highest(0.2)).toBeLessThan(5);
+});
+
 describe('the help in the air', () => {
 	/** does what the hints say, a moment later */
 	const obey = (late: number, seed: number, wind = calm) => {
