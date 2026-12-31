@@ -147,6 +147,11 @@ function frame(now: number) {
 	const slope = jump.phase === 'air' ? jump.descent : jump.phase === 'bar' || jump.phase === 'inrun' ? hill.inrun(jump.toEdge).angle : hill.slope(jump.x);
 	jumper.update(dt, jump, pos, slope);
 	follow(dt);
+	camera.updateMatrixWorld();
+	look.set(0, 0.8, 0).add(pos);
+	const reach = (1.35 * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * look.distanceTo(camera.position));
+	look.project(camera);
+	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
 	wind.update(jump.speed, jump.phase === 'air');
 	world.render(dt, jump, pos, slope);

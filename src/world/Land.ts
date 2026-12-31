@@ -10,9 +10,6 @@ const noise = makeSimplex(1953);
 /** half the prepared width: narrow at the knoll, wide in the outrun */
 export const halfWidth = (hill: Hill, x: number) => 12 + 14 * smoothstep(0, hill.K.x, x) + 14 * smoothstep(hill.K.x, hill.U.x + 20, x);
 
-/** the normal hill beside ours (scenery): its take-off edge, and half its landing hill's width */
-export const SECOND = { x: 34, side: -42, half: 8 };
-
 /** m past the prepared snow, in any direction */
 const beyond = (hill: Hill, x: number, out: number) => Math.hypot(out, Math.max(0, -100 - x), Math.max(0, x - hill.end - 20));
 
@@ -39,8 +36,6 @@ export const inVillage = (hill: Hill, x: number, side: number) => x > hill.end +
 export function forest(hill: Hill, x: number, side: number, y: number) {
 	const out = Math.abs(side) - halfWidth(hill, x);
 	const valley = smoothstep(hill.K.x, hill.U.x + 30, x) * (1 - smoothstep(250, 700, Math.abs(side)));
-	// the normal hill, from its start to the outrun
-	if (side < 0 && side > SECOND.side - 16 && x > SECOND.x - 90 && x < hill.end) return 0;
 	const clear = 16 + 40 * smoothstep(hill.K.x, hill.U.x, x) * (1 - smoothstep(hill.end + 60, hill.end + 100, x));
 	if ((x > -125 && out < clear) || inVillage(hill, x, side)) return 0;
 	const patch = fbm(noise, side / 210 + 9, x / 210, 3);

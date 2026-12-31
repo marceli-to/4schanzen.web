@@ -14,17 +14,18 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - `src/line/` holds Line's modules nearly unchanged (its README says from which commit, and what was written anew).
   - `src/world/Land.ts` the land round the hill (made up, not a survey), `src/render/World.ts` puts it all together.
   - Steady 60 fps on an M4 Max. Not measured on a phone or an older computer.
-- **The Schattenbergschanze is modelled in code** (2026-12-31), after photos: `src/render/HillView.ts` (inrun, lines), `src/render/Schattenberg.ts`
-  (towers, lift, masts, stands, normal hill), `src/world/stands.ts` (where the rows are). What's there and what isn't: `art/SCHATTENBERG.md`.
+- **The Schattenbergschanze is modelled in code** (2026-12-31), after photos: `src/render/Inrun.ts` (inrun, take-off, pier),
+  `src/render/Schattenberg.ts` (towers, lift, masts, stands), `src/render/build.ts` (shapes), `src/render/surfaces.ts` (planks, concrete, glass), `src/world/stands.ts` (where the rows are). What's there and what isn't: `art/SCHATTENBERG.md`.
   `?look=x,y,z,x,y,z` puts the camera anywhere (from, to).
-- **Help in the air** (2026-12-31): the needle goes the way of the key, the hint says which way to lean and when to land. At the end the camera
+- **Help in the air** (2026-12-31): the needle goes the way of the key, the hint says which way to lean and when to land, all of it
+  right by the jumper. At the end the camera
   turns round to the hill.
 - The jumper is Line's skier as a stand-in (`public/models/`, CC0, from `../line.web`), without poles, its skis stretched.
 - The generator has delivered the jumper and the ski (`resources/models/`). Marcel hasn't approved them yet (2026-12-31): not in the game.
 
 ## Next
 
-1. Marcel: play it. Is the take-off timing fair, does holding the angle feel good, is it fun? Then tune `T`.
+1. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
 2. The jumper's model: Marcel's OK, then the generator makes the key poses, then into the game.
 3. Check it on a phone (touch, frame rate).
 4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).

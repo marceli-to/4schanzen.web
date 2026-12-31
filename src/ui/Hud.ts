@@ -21,14 +21,26 @@ export class Hud {
 
 	update(j: Jump) {
 		$('speed').textContent = String(Math.round(j.speed * 3.6));
-		$('distance-line').hidden = j.phase === 'bar' || j.phase === 'inrun';
-		$('distance').textContent = num(j.landing ? j.distance : Math.max(0, j.hill.distanceAt(j.x)));
-		$('angle').hidden = j.phase !== 'air';
+		const air = j.phase === 'air';
+		$('distance-line').hidden = !j.landing;
+		$('distance').textContent = num(j.distance);
+		$('angle').hidden = $('flown').hidden = !air;
+		if (air) $('flown').textContent = `${Math.round(Math.max(0, j.hill.distanceAt(j.x)))} m`;
+		$('hint').classList.toggle('air', air);
 		$('needle').style.top = `${at(j.attack)}%`;
 		// written only when it changes: it's read out
 		const hint = this.hint(j);
 		if ($('hint').textContent !== hint) $('hint').textContent = hint;
 		$('hint').classList.toggle('now', j.landNow());
+	}
+
+	/** where the jumper is on the screen, and how far they reach (px) */
+	place(x: number, y: number, reach: number) {
+		const r = Math.max(48, Math.min(reach, 150));
+		const { style } = $('hud');
+		style.setProperty('--x', `${x.toFixed(1)}px`);
+		style.setProperty('--y', `${y.toFixed(1)}px`);
+		style.setProperty('--r', `${r.toFixed(1)}px`);
 	}
 
 	private hint(j: Jump) {

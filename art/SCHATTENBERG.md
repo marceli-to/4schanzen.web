@@ -4,9 +4,9 @@ Read off photos on Wikimedia Commons (Sandro Halank 2025; "Schattenbergschanze 0
 
 Sides as the jumper sees them, looking down:
 
-- **Inrun:** track with stairs on its right, timber side walls, dark beams, a timber soffit near the top, a metal roof over the start with two flags. Two concrete piers under the top, no other supports.
+- **Inrun:** track with stairs on its right, a thick steel tube along each wall that bends down at the front, weathered planks outside, a dark belly with joists, lighter wood near the top, a sheet metal house over the start with two flags. A pier of two concrete slabs under the top, a wooden gallery round its head, no other supports.
 - **Right:** the lift tower (concrete, a strip of glass up the front, two galleries, a blue glazed room, a narrow block on top), the inclined lift, two lattice masts for wind nets, the big stand.
-- **Left:** the normal hill (HS 106) with its own inrun, the judges' tower (dark timber, bands of windows, a terrace on top).
+- **Left:** the judges' tower (dark timber, bands of windows, a terrace on top).
 - **Bottom:** a low curved stand round the whole outrun, floodlight masts.
 
-Not built: the smaller hills, the glass pyramid between the inruns, the buildings outside the stadium, any lettering or sponsors.
+Not built: the normal hill on the left (taken out again, Marcel 2026-12-31) and the smaller ones, the glass pyramid between the inruns, the buildings outside the stadium, any sponsors.
