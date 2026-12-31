@@ -161,7 +161,7 @@ export class Hud {
 	}
 }
 
-/** what to do now; key: the key to press, drawn as a cap (none on touch: there the stick and the button show it, Touch.ts) */
+/** what to do now; key: the key to press, drawn as a cap (none on touch: there the arrows and the button show it, Touch.ts) */
 export function hintFor(j: Jump, touch: boolean, teach: boolean): { key: string; text: string } {
 	const say = (key: string, text: string, onTouch: string) => (touch ? { key: '', text: onTouch } : { key, text });
 	const none = { key: '', text: '' };

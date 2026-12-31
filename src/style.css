@@ -61,7 +61,7 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 
 /* in the air all of it stays by the jumper: --x, --y their middle on the screen, --r how far they reach (Hud.place) */
 #hud { --ring: max(var(--r, 100px), 92px); }
-#ring { position: absolute; left: var(--x); top: var(--y); width: calc(var(--ring) * 240 / 104); height: calc(var(--ring) * 240 / 104); transform: translate(-50%, -50%); overflow: visible; }
+#ring { z-index: 1; position: absolute; left: var(--x); top: var(--y); width: calc(var(--ring) * 240 / 104); height: calc(var(--ring) * 240 / 104); transform: translate(-50%, -50%); overflow: visible; }
 #lean { transition: opacity 0.15s; }
 #ring.pressed #lean { opacity: 0; }
 #closing { fill: none; stroke: #fff; stroke-width: 4; opacity: 0; }
@@ -79,21 +79,22 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 .gauge.good .zone { opacity: 1; }
 .gauge.good .marker { filter: drop-shadow(0 0 3px #8dffca); }
 
-/* the thumbs' controls (Touch.ts): the stick rests low on the left until a thumb lands somewhere on that half */
-#stick { position: absolute; left: calc(max(24px, env(safe-area-inset-left)) + 60px); top: calc(100% - max(32px, env(safe-area-inset-bottom)) - 60px); width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 2px solid rgb(255 255 255 / 0.55); border-radius: 50%; background: rgb(var(--shade) / 0.35); opacity: 0.75; }
-#stick.held { opacity: 1; }
-#stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgb(255 255 255 / 0.85); box-shadow: 0 2px 10px rgb(var(--shade) / 0.5); transform: translate(var(--dx, 0), var(--dy, 0)); }
-/* which way it should go */
-#stick::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: solid #5fe3a8; border-width: 5px 5px 0 0; opacity: 0; filter: drop-shadow(0 0 2px rgb(var(--shade) / 0.9)); }
-#stick[data-way='up']::after { opacity: 1; transform: translateY(-74px) rotate(-45deg); }
-#stick[data-way='right']::after { opacity: 1; transform: translateX(74px) rotate(45deg); }
-#stick[data-way='down']::after { opacity: 1; transform: translateY(74px) rotate(135deg); }
-#stick[data-way='left']::after { opacity: 1; transform: translateX(-74px) rotate(-135deg); }
+/* the thumbs' controls (Touch.ts). The pad only shows: the whole left half takes the thumb (input.ts) */
+#pad { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; grid: repeat(3, 48px) / repeat(3, 48px); }
+#pad span { display: grid; place-items: center; border: 2px solid rgb(255 255 255 / 0.55); border-radius: 50%; background: rgb(var(--shade) / 0.5); }
+#pad svg { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+#pad [data-way='up'] { grid-area: 1 / 2; }
+#pad [data-way='left'] { grid-area: 2 / 1; }
+#pad [data-way='right'] { grid-area: 2 / 3; }
+#pad [data-way='down'] { grid-area: 3 / 2; }
+/* the one to press now, in the first jumps */
+#pad .want { border-color: #5fe3a8; background: #177a4b; }
+#pad .down { border-color: transparent; background: rgb(255 255 255 / 0.88); color: #16407c; }
 #action { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom)); width: 104px; height: 104px; padding: 0; border: 2px solid rgb(255 255 255 / 0.55); border-radius: 50%; background: rgb(var(--shade) / 0.6); color: #fff; font: 500 16px/1.2 Inter, system-ui, sans-serif; pointer-events: auto; touch-action: none; }
 #action:active { background: rgb(var(--shade) / 0.85); }
 #action.now { border-color: #fff; background: #177a4b; font-size: 18px; animation: pulse 0.35s ease-out; }
 /* clear of the thumbs: over the controls, and in the air over the metres */
-.touch #hint:not(.air) { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 124px); }
+.touch #hint:not(.air) { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 164px); }
 .touch #round { bottom: calc(max(40px, env(safe-area-inset-bottom)) + 40px); left: 24px; max-width: calc(100vw - 176px); transform: none; text-align: left; }
 .touch #hint.air { top: calc(var(--y) - var(--ring) * 0.94 - 54px); transform: translate(-50%, -100%); }
 

@@ -1,34 +1,25 @@
 import type { JumpInput } from './game/Jump';
 
-/** px: how far the stick goes, and how far the thumb may be off its middle without doing anything */
-export const REACH = 44;
-const DEAD = 9;
-/** a push this much weaker than the one across it isn't meant */
-const STRAY = 0.4;
+/** px: this near the pad's middle the thumb presses nothing */
+const DEAD = 14;
+/** degrees off an arrow's own way that still press it; over 45, so between two arrows both are pressed */
+const WIDE = 60;
 
-/** the thumb is at x, y: past the stick's reach its middle comes along, so turning back works at once */
-export function follow(stick: { x: number; y: number }, x: number, y: number) {
-	const [dx, dy] = [x - stick.x, y - stick.y];
-	const far = Math.hypot(dx, dy);
-	const k = far > REACH ? REACH / far : 1;
-	return { x: x - dx * k, y: y - dy * k, dx: dx * k, dy: dy * k };
+/** what a thumb this far off the middle of the arrow pad presses (px, y down); full strength, as with the keys */
+export function arrows(dx: number, dy: number) {
+	if (Math.hypot(dx, dy) < DEAD) return { lean: 0, steer: 0 };
+	const off = (Math.atan2(Math.abs(dx), Math.abs(dy)) * 180) / Math.PI;
+	return { lean: off < WIDE ? -Math.sign(dy) + 0 : 0, steer: 90 - off < WIDE ? Math.sign(dx) : 0 };
 }
 
-/** −1..1 each way, in steps of 0.05: a jump's moves are sent along with a record */
-export function push(dx: number, dy: number) {
-	const far = Math.hypot(dx, dy);
-	if (far <= DEAD) return { lean: 0, steer: 0 };
-	const k = (far - DEAD) / (REACH - DEAD) / far;
-	const part = (px: number, across: number) => (Math.abs(px) < Math.abs(across) * STRAY ? 0 : Math.max(-1, Math.min(1, Math.round(px * k * 20) / 20)) + 0);
-	return { lean: part(-dy, dx), steer: part(dx, dy) };
-}
-
-/** Space / Enter, the arrows or W A S D; touch: a stick wherever the thumb lands on the left half, a tap on the right half (or the button there) is the action */
+/** Space / Enter, the arrows or W A S D; touch: the left half is the arrow pad's, the thumb may slide on it; a tap on the right half (or the button there) is the action */
 export class Input {
 	private readonly held = new Set<string>();
 	private pressed = false;
-	/** the thumb on the stick: the stick's middle, and how far the thumb is off it (px) */
-	stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+	/** the thumb on the left half */
+	private thumb: { id: number; x: number; y: number } | null = null;
+	/** the arrow pad's middle, null while it isn't there (Touch.ts) */
+	padAt: () => { x: number; y: number } | null = () => null;
 	onGesture: () => void = () => {};
 	onMute: () => void = () => {};
 	onRestart: () => void = () => {};
@@ -53,23 +44,27 @@ export class Input {
 		addEventListener('keyup', (e) => this.held.delete(e.code));
 		addEventListener('blur', () => {
 			this.held.clear();
-			this.stick = null;
+			this.thumb = null;
 		});
 		el.addEventListener('pointerdown', (e) => {
 			this.onGesture();
 			if (e.pointerType === 'mouse' || e.clientX >= innerWidth / 2) this.pressed = true;
-			else this.stick ??= { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+			else this.thumb ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
 		});
 		el.addEventListener('pointermove', (e) => {
-			const { stick } = this;
-			if (stick?.id !== e.pointerId) return;
-			Object.assign(stick, follow(stick, e.clientX, e.clientY));
+			if (this.thumb?.id === e.pointerId) this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY };
 		});
 		const end = (e: PointerEvent) => {
-			if (this.stick?.id === e.pointerId) this.stick = null;
+			if (this.thumb?.id === e.pointerId) this.thumb = null;
 		};
 		el.addEventListener('pointerup', end);
 		el.addEventListener('pointercancel', end);
+	}
+
+	/** the arrows the thumb presses */
+	pad() {
+		const at = this.thumb && this.padAt();
+		return at ? arrows(this.thumb!.x - at.x, this.thumb!.y - at.y) : { lean: 0, steer: 0 };
 	}
 
 	/** the action, from a button on the screen */
@@ -86,9 +81,9 @@ export class Input {
 	/** a press is handed out once */
 	read(): JumpInput {
 		const on = (...codes: string[]) => (codes.some((c) => this.held.has(c)) ? 1 : 0);
-		const thumb = this.stick && push(this.stick.dx, this.stick.dy);
-		const lean = thumb ? thumb.lean : on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS');
-		const steer = thumb ? thumb.steer : on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA');
+		const pad = this.pad();
+		const lean = pad.lean || on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS');
+		const steer = pad.steer || on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA');
 		const action = this.pressed;
 		this.pressed = false;
 		return { lean, steer, action };
