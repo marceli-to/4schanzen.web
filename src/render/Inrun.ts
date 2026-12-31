@@ -8,6 +8,8 @@ import { surface } from './surfaces';
 /** half the width of the snow; the stairs are on the jumper's right */
 export const HALF = 1.6;
 const STAIRS = 1.7;
+/** the seat's top: m up the track from the jumper's toes, and over the snow */
+export const BAR = { back: 0.635, up: 0.455 };
 /** how far the side walls stand out from what's between them, and the whole's edges */
 const LEFT = -HALF - 0.35;
 const RIGHT = HALF + STAIRS + 0.2;
@@ -83,12 +85,13 @@ export function buildInrun(b: Builder, hill: Hill) {
 	// lamps on the wall towards the edge, to see the take-off by: they are further apart than they are long
 	for (let d = 1.2; d < 7; d += 1.4) for (const s of [LEFT + 0.12, HALF + 0.05]) b.box(surface('plain', 0xd8342a), [0.1, 0.1, 0.9], on(d, s, wall(d) * (s > 0 ? 0.4 : 1) + 0.16), hill.inrun(d).angle);
 
-	// the bar on its rail, with the seat's pad
-	const [, by, bx] = on(hill.spec.inrun, 0, 0);
-	b.box(surface('plain', 0xd8342a), [HALF * 2 + 0.3, 0.09, 0.26], [0, by + 0.5, bx - 0.3], 0, 0, 0.04);
-	b.box(surface('planks', 0xc79a5e), [0.7, 0.05, 0.3], [0, by + 0.57, bx - 0.3], 0, 0, 0.02);
+	// the bar on its rail, with the seat's pad under the jumper's `jump_sit` (tests/jumper.test.ts)
+	const at = hill.spec.inrun + BAR.back;
+	const lean = hill.inrun(at).angle;
+	b.box(surface('plain', 0xd8342a), [HALF * 2 + 0.3, 0.09, 0.16], on(at, 0, BAR.up - 0.095), lean, 0, 0.04);
+	b.box(surface('planks', 0xc79a5e), [0.7, 0.05, 0.2], on(at, 0, BAR.up - 0.025), lean, 0, 0.02);
 	for (const s of [-1, 1]) {
-		b.bar(steel, 0.05, [s * 1.45, by + 0.48, bx - 0.3], [s * 1.45, by, bx - 0.5]);
+		b.bar(steel, 0.05, on(at, s * 1.45, BAR.up - 0.1), on(at + 0.2, s * 1.45, 0));
 		b.bar(steel, 0.05, on(hill.spec.inrun - 3, s * 1.5, 0.12), on(top - 1, s * 1.5, 0.12));
 	}
 

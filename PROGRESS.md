@@ -20,33 +20,20 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **Help in the air** (2026-12-31): the needle goes the way of the key, the hint says which way to lean and when to land, all of it
   right by the jumper. At the end the camera
   turns round to the hill.
-- The jumper is Line's skier as a stand-in (`public/models/`, CC0, from `../line.web`), without poles, its skis stretched.
-- The generator has delivered the jumper and the ski (`resources/models/`). Marcel approved them on 2026-12-31. Not in the game yet: that's next.
+- **The generator's jumper is in the game** (2026-12-31), with its own skis. `src/player/Jumper.ts` blends the model's held key poses itself
+  (no AnimationMixer), moves the hips so the boots' toes stay put, and seats each ski under its boot. The skis follow the attack angle.
+  - Fall and ride-out have no clip: they're numbers in `src/player/poses.ts`.
+  - The start bar (`BAR` in `src/render/Inrun.ts`) is placed to the `jump_sit` pose.
+  - `tests/jumper.test.ts` runs the real model through whole jumps: boots on the skis, seat on the bar.
+  - Files as delivered, with JUMPER.md: `resources/models/`. The game loads the copies in `public/models/`.
 
 ## Next
 
-1. **Put the jumper in the game** (see below).
-2. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
-3. Check it on a phone (touch, frame rate).
-4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
-
-### The jumper's integration
-
-Read `resources/models/JUMPER.md` first: sizes, anchors, clips, palette cells, what to report back to the generator.
-
-- **Copy** `character-jumper.glb` and `prop-jump-ski.glb` to `public/models/`, and remove `character-skier.glb` and
-  `prop-ski.glb` once nothing loads them. The licence line for `LICENSES.md` is in JUMPER.md (that file doesn't exist yet).
-- **`src/player/Jumper.ts`** poses the stand-in from the numbers in `src/player/poses.ts`. The new GLB has the same rig and brings
-  eight held key poses as clips: `jump_sit`, `jump_inrun`, `jump_takeoff`, `jump_flight`, `jump_flight_open`, `jump_telemark`,
-  `jump_land`, `jump_cheer`. Suggested: blend those, with `jump_flight` ↔ `jump_flight_open` following the angle of attack.
-- **No clip for** the fall (`POSES.fall`) and the ride-out (`POSES.ride`): keep them from numbers, or ask the generator.
-- **Skis:** tip along +X, 2.50 m long, so `SKI_SCALE` goes. Put the boot's toe on the ski's `toe` anchor and turn the heel up about it.
-- **After blending, move `hips`** so the boots stay on the skis (JUMPER.md, "Please correct the feet"). Flight to telemark is still
-  7 cm off after that: a quick blend, or solve the legs.
-- **Smooth normals:** no `flatShading`.
-- **The start bar** (`src/render/Inrun.ts`) has to meet the hands and seat of `jump_sit`.
-- **Keep** what the rest uses: `Jumper.load()`, `update(dt, jump, pos, slope)`, `reset()`, `center()`, the rim light and the atmosphere patch.
-- **Judge it** from the chase camera and with `?auto&side`, on the bar, in the inrun, at take-off, in the air, at the telemark and at the end.
+1. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
+2. Check it on a phone (touch, frame rate).
+3. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
+4. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
+   landing; flight to telemark is hidden by letting the skis hang on the boots). Recolouring 63 / 35 not tried. Clips for fall and ride-out would be nice.
 
 ## Decisions
 
