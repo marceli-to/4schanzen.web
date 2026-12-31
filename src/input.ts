@@ -8,6 +8,7 @@ export class Input {
 	onGesture: () => void = () => {};
 	onMute: () => void = () => {};
 	onRestart: () => void = () => {};
+	onFullscreen: () => void = () => {};
 
 	constructor(el: HTMLElement) {
 		addEventListener('keydown', (e) => {
@@ -18,6 +19,7 @@ export class Input {
 			this.held.add(e.code);
 			if (e.code === 'Space' || e.code === 'Enter') this.pressed = true;
 			if (e.code === 'KeyM') this.onMute();
+			if (e.code === 'KeyF') this.onFullscreen();
 			if (e.code === 'KeyR') {
 				// a press just before belongs to the old jump
 				this.pressed = false;

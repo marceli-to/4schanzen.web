@@ -9,6 +9,7 @@ import { Input } from './input';
 import { Jumper } from './player/Jumper';
 import { type Ticket, Records } from './records';
 import { World } from './render/World';
+import { Fullscreen } from './ui/fullscreen';
 import { Hud } from './ui/Hud';
 import { Hill, OBERSTDORF } from './world/Hill';
 
@@ -48,10 +49,12 @@ scene.add(jumper.root);
 
 const input = new Input(canvas);
 const hud = new Hud();
+const fullscreen = new Fullscreen();
 const wind = new WindSound();
 input.onGesture = () => wind.start();
 input.onMute = () => (wind.muted = !wind.muted);
 input.onRestart = () => restart();
+input.onFullscreen = () => fullscreen.toggle();
 // as if the key was pressed: Enter on the button does both, and must count once
 hud.onAgain = () => input.again();
 
@@ -212,6 +215,7 @@ function frame(now: number) {
 	look.project(camera);
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
+	fullscreen.show(jump.phase === 'bar' || jump.phase === 'done');
 	wind.update(jump.speed, jump.phase === 'air', jump.phase === 'air' ? jump.wind.gust(jump.x + jump.vx * 0.5) : 0);
 	world.render(dt, jump, pos, slope, jumper.tumble);
 	requestAnimationFrame(frame);
