@@ -61,11 +61,14 @@ hud.onAgain = () => input.again();
 let jumps = Number(localStorage.getItem(JUMPS)) || 0;
 let best = Number(localStorage.getItem(BEST)) || 0;
 let ticket: Ticket | null = null;
+/** the first jumps: no wind from the side, and not for the record */
+let practice = false;
 /** the wind comes from the server with the ticket; without one the jump counts only here */
 function newFlight() {
-	ticket = AUTO || WIND ? null : record.take();
+	practice = !AUTO && !WIND && jumps < TEACH;
+	ticket = AUTO || WIND || practice ? null : record.take();
 	const seed = ticket?.seed ?? Math.floor(Math.random() * 2 ** 32);
-	return new Flight(hill, seed, AUTO || !!WIND || jumps >= TEACH, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 });
+	return new Flight(hill, seed, !practice, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 });
 }
 let flight!: Flight;
 let jump!: Flight['jump'];
@@ -87,6 +90,7 @@ function restart() {
 	world.reset();
 	hud.result(null);
 	hud.teach = jumps < TEACH;
+	hud.round = practice ? `Probesprung ${jumps + 1} von ${TEACH}` : !AUTO && !WIND && jumps === TEACH ? 'Ab jetzt zählt’s, mit Seitenwind' : '';
 	shown = false;
 	cut = true;
 	shake = 0;
@@ -102,7 +106,7 @@ function finish() {
 		best = jump.distance;
 		localStorage.setItem(BEST, String(best));
 	}
-	hud.result(jump, scoreJump(jump), best, own);
+	hud.result(jump, scoreJump(jump), best, own, practice);
 	hud.record(record.best);
 	if (!counts || !ticket) return;
 	const { jump: sent } = flight;

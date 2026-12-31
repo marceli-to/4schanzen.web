@@ -27,7 +27,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   Each jump has its own, with three gusts on the way. The display shows it 0.5 s ahead, flags and snowflakes follow it, the sound swells.
   `?wind=along,side` sets a steady one (`?wind=-2,1.5`).
   - Which way to lean is only said in the first three jumps (`TEACH`); when to land, always.
-  - None from the side in the first three jumps (`TEACH`), except with `?auto` or `?wind`.
+  - The first three jumps (`TEACH`) are practice («Probesprung 1 von 3»): none from the side, and they don't count for the record (`api.php` turns them
+    away too), only for the player's own best. Not with `?auto` or `?wind`.
   - The side wind was halved (Marcel: too difficult). Simulated players who correct one gauge at a time (the one further off), 500 jumps each,
     reacting 0.35 s late, fell in 49 % of jumps before and in about 19 % now; good ones (0.27 s) in 27 % and 5 %. With the steadier controls (see Decisions)
     hardly any of them falls. Who corrects both at once hardly
@@ -64,7 +65,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
     are sent along (`src/game/Flight.ts`). The server doesn't jump them again; a perfect robot isn't stopped either.
   - `npm run records` fetches the ten best over SSH and jumps them again: real or FAKE. `npm run records -- remove <id>` deletes one.
     After a change to `T`, `W` or the hill, older jumps can't be checked any more (shown as `?`).
-  - Locally: `npm run api` beside `npm run dev`, `npm run records -- --local`. Falls, `?auto` and `?wind` don't count.
+  - Locally: `npm run api` beside `npm run dev`, `npm run records -- --local`. Falls, practice jumps, `?auto` and `?wind` don't count.
 
 ## Next
 

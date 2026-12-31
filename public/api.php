@@ -150,6 +150,10 @@ function result(array $in): never
 	if (!is_string($rules) || !preg_match('/^[0-9a-f]{8}$/D', $rules) || !is_bool($in['across'] ?? null)) {
 		answer(400, ['error' => 'rules']);
 	}
+	// a practice jump, without wind from the side
+	if (!$in['across']) {
+		answer(422, ['error' => 'practice']);
+	}
 
 	$db = db();
 	// one after the other, so two can't both be the record

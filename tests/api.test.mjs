@@ -73,6 +73,8 @@ describe.skipIf(!php)('the record on the server', () => {
 			[{ moves: 'x' }, 422],
 			[{ rules: "' OR 1" }, 400],
 			[{ across: 1 }, 400],
+			// a practice jump
+			[{ across: false }, 422],
 		])
 			expect((await result(bad)).status, JSON.stringify(bad)).toBe(status);
 		expect((await post('{', true)).status).toBe(400);

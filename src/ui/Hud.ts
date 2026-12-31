@@ -55,6 +55,8 @@ export class Hud {
 	private touch = matchMedia('(pointer: coarse)').matches;
 	/** says which way to lean: only in the first jumps */
 	teach = true;
+	/** said on the bar: which jump this is */
+	round = '';
 	/** the result's button */
 	onAgain: () => void = () => {};
 	private lean = new Gauge($('lean'), RING, 0, 1, 66, at(T.best - GOOD), at(T.best + GOOD));
@@ -88,6 +90,8 @@ export class Hud {
 		classList.toggle('pressed', j.landT >= 0);
 		style.setProperty('--left', left.toFixed(3));
 		this.wind(j);
+		$('round').hidden = j.phase !== 'bar' || !this.round;
+		if ($('round').textContent !== this.round) $('round').textContent = this.round;
 		$('hint').classList.toggle('air', air);
 		$('hint').classList.toggle('now', j.landNow());
 		// written only when it changes: it's read out
@@ -120,8 +124,8 @@ export class Hud {
 		style.setProperty('--r', `${r.toFixed(1)}px`);
 	}
 
-	/** the distance, how the jump went, the points as a sum; best: the player's own (m), 0 if there's none; own: this jump is it */
-	result(j: Jump | null, score?: Score, best = 0, own = false) {
+	/** the distance, how the jump went, the points as a sum; best: the player's own (m), 0 if there's none; own: this jump is it; practice: it doesn't count for the record */
+	result(j: Jump | null, score?: Score, best = 0, own = false, practice = false) {
 		const el = $('result');
 		el.hidden = !j;
 		if (!j || !score) return;
@@ -130,7 +134,7 @@ export class Hud {
 		const marks = score.marks.map((m, i) => (out.includes(i) ? `<s>${num(m)}</s>` : `<span>${num(m)}</span>`)).join(' ');
 		const pop = popText(j);
 		el.innerHTML = `
-			<header><h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1><p id="news">${own ? 'Neue Bestweite' : ''}</p></header>
+			<header><h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1><p id="news" class="${practice ? 'practice' : ''}">${practice ? 'Probesprung' : own ? 'Neue Bestweite' : ''}</p></header>
 			<dl class="facts">
 				<div><dt>Absprung</dt><dd class="${pop === 'perfekt' ? 'good' : ''}">${pop}</dd></div>
 				<div><dt>Landung</dt><dd class="${j.landing === 'telemark' ? 'good' : j.landing === 'fall' ? 'bad' : ''}">${LANDINGS[j.landing!]}</dd></div>
