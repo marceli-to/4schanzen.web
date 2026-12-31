@@ -8,7 +8,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   `npm install`, `npm run dev`, then https://4schanzen.web.test (or http://localhost:5191). `npm test`, `npm run build`.
   - Herd proxies the domain to the dev server, so it only works while that runs. Once per Mac:
     `herd proxy 4schanzen.web http://127.0.0.1:5191 --secure`.
-  - Keys: Space (start, take-off, landing), ↑ / ↓ (lean), M (mute). Touch: drag on the left half, tap on the right.
+  - Keys: Space (start, take-off, landing), arrows (↑ / ↓ lean, ← / → tilt against the side wind), M (mute). Touch: drag on the left half (all four ways), tap on the right.
   - `?auto` jumps by itself, `?side` shows it from the side (to judge the poses), `?time=morning|noon|golden|overcast|night` changes the light.
   - `src/world/Hill.ts` the profile, `src/game/Jump.ts` the physics (every tuning value is in `T`), `src/player/Jumper.ts` the figure.
 - **The environment is in** (2026-12-31), as much of Line as fits: sky, clouds, light, snow, spruces, ski tracks, spray,
@@ -22,6 +22,13 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **Help in the air** (2026-12-31): the needle goes the way of the key, the hint says which way to lean and when to land, all of it
   right by the jumper. At the end the camera
   turns round to the hill.
+- **There's wind** (2026-12-31): `src/game/Wind.ts`, every number in `W`; what it does to the jumper is in `T` (`kick`, `sideGust`, `tilt…`).
+  Along the hill it carries or presses down, from the side it rolls the jumper and blows them off the middle (`Jump.tilt`, `Jump.side`).
+  Each jump has its own, with three gusts on the way. The display shows it 0.5 s ahead, flags and snowflakes follow it, the sound swells.
+  `?wind=along,side` sets a steady one (`?wind=-2,1.5`).
+  - Which way to lean is only said in the first three jumps (`TEACH`); when to land, always.
+  - Tuned with simulated players (300 jumps each, reacting late): good (0.27 s) median 125 m, 3 % reach 140 m; average (0.35 s) 115 m;
+    beginner (0.45 s) 97 m with a fall in every fifth jump; without steering nine of ten end in a fall.
 - **The fall is a tumble in code** (2026-12-31): `src/player/Tumble.ts`, every number in `F`. Two kinds (`Jump.fallKind`): tipped over in the air
   = somersaults, landed too late = the legs give way, then rolls. The skis come off, bounce and slide on their own (`LooseSki`).
   Every hit on the snow (`Tumble.hit`: touchdown, hops, half turns) gives a burst of snow, a thud (`Wind.thud`) and a camera shake
@@ -36,8 +43,9 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 
 ## Next
 
-1. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
-2. The fall: Marcel judges the movement, sound and shake. Perhaps the jumper sits up at the end (needs a pose from the generator).
+1. Marcel: play it with the wind. Is it hard enough, or too hard? Then tune `T` and `W`.
+2. Wind, the rest of the plan: waiting on the bar for a good moment (traffic light, limited time), and wind points in the score.
+   Perhaps the fallen jumper sits up at the end (needs a pose from the generator).
 3. Check it on a phone (touch, frame rate).
 4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
 5. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
@@ -53,7 +61,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **The hill's profile follows the FIS construction norm 2018**, from the published K 120, HS 137, table 11° / 6.5 m / 3.38 m and
   landing angle 35.5°. Not found, so chosen within the norm: r1, h/n, βP, rL, r2, the outrun. Sources differ on the inrun
   (99 or 108 m; 99 used: it gives 92.6 km/h, published 93.2).
-- **Lift and drag are tuned, not measured:** a perfect jump is about 140 m (hill record 143.5 to 144.5 m).
+- **Lift and drag are tuned, not measured:** a perfect jump in still air is about 135 m, 140 m needs wind from the front (hill record 143.5 to 144.5 m).
 - **The run-out brakes harder than real** (`T.brake`, 12 m/s²; Marcel, 2026-12-31): the result comes 4 to 5.5 s after the landing.
 - **A fall is over within 5.5 s too** (`T.fallTime`; Marcel, 2026-12-31): after a short jump it brakes harder, and may come to rest on the slope.
 - **The sun stands ahead and to the right, not where it is in Oberstdorf:** from behind, the landing hill would be in shade.

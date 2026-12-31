@@ -5,6 +5,7 @@ import figureFile from '../resources/models/character-jumper.glb?inline';
 import skiFile from '../resources/models/prop-jump-ski.glb?inline';
 import { autopilot, type Pilot } from '../src/game/autopilot';
 import { DT, Jump } from '../src/game/Jump';
+import { CALM, Wind } from '../src/game/Wind';
 import { Jumper } from '../src/player/Jumper';
 import { BAR } from '../src/render/Inrun';
 import { Hill, OBERSTDORF } from '../src/world/Hill';
@@ -33,7 +34,7 @@ beforeAll(async () => {
 
 /** the worst gap between a boot's toe and its ski's toe piece, by phase (m) */
 function gaps(pilot: Pilot) {
-	const j = new Jump(hill, () => 0.3);
+	const j = new Jump(hill, () => 0.3, new Wind(() => 0.3, CALM));
 	jumper.reset();
 	const worst: Record<string, number> = {};
 	const pos = new Vector3();
@@ -51,7 +52,7 @@ function gaps(pilot: Pilot) {
 describe('the jumper', () => {
 	test('stands on the skis through a whole jump', () => {
 		const landings = [];
-		for (const pilot of [{}, { land: 0.7 }, { land: 0 }]) {
+		for (const pilot of [{ land: 0.22 }, { land: 0.7 }, { land: 0 }]) {
 			const { worst, landing } = gaps(pilot);
 			landings.push(landing);
 			for (const gap of Object.values(worst)) expect(gap).toBeLessThan(0.03);
@@ -85,7 +86,7 @@ describe('the jumper', () => {
 	for (const kind of ['forward', 'late'] as const)
 		test(`a fall (${kind}): tumbles over the snow, loses the skis and comes to rest`, () => {
 			for (const popOff of [0, 0.2]) {
-				const j = new Jump(hill, () => 0.3);
+				const j = new Jump(hill, () => 0.3, new Wind(() => 0.3, CALM));
 				jumper.reset();
 				const pos = new Vector3();
 				const step = () => {

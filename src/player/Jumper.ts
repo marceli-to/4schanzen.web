@@ -165,7 +165,7 @@ export class Jumper {
 		for (const [bone, q] of this.pose.turns) bone.quaternion.copy(q);
 		this.root.position.copy(pos);
 		const a = slope + this.tilt;
-		this.stand.rotation.set(a, Math.PI, 0);
+		this.stand.rotation.set(a, Math.PI, j.phase === 'air' || j.phase === 'slide' ? j.tilt * RAD : 0);
 		this.stand.position.set(0, Math.cos(a), -Math.sin(a)).multiplyScalar(BINDING);
 		this.root.updateMatrixWorld(true);
 		this.step(j.phase === 'air');
@@ -177,7 +177,7 @@ export class Jumper {
 		if (!this.tumble) {
 			this.root.updateMatrixWorld(true);
 			this.hips.getWorldPosition(this.thrown).sub(this.root.position);
-			this.tumble = new Tumble(kind, j.fallLasts, j.speed, this.stand.rotation.x - slope, this.random);
+			this.tumble = new Tumble(kind, j.fallLasts, j.speed, this.stand.rotation.x - slope, this.stand.rotation.z, this.random);
 		}
 		const { tumble, keys: k } = this;
 		const t = j.slideT;

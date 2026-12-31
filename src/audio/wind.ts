@@ -46,10 +46,11 @@ export class Wind {
 		snow.start(now, Math.random() * 2, 0.5);
 	}
 
-	update(speed: number, air: boolean) {
+	/** `gust`: 0..1, one is coming or here */
+	update(speed: number, air: boolean, gust: number) {
 		if (!this.ctx) return;
 		const now = this.ctx.currentTime;
-		this.gain.gain.setTargetAtTime(this.muted ? 0 : Math.min(1, speed / 28) ** 1.6 * (air ? 0.9 : 0.55), now, 0.12);
-		this.filter.frequency.setTargetAtTime(220 + speed * 26 + (air ? 250 : 0), now, 0.15);
+		this.gain.gain.setTargetAtTime(this.muted ? 0 : Math.min(1, speed / 28) ** 1.6 * (air ? 0.7 : 0.55) + 0.45 * gust, now, 0.12);
+		this.filter.frequency.setTargetAtTime(220 + speed * 26 + (air ? 200 : 0) + gust * 420, now, 0.15);
 	}
 }

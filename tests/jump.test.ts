@@ -2,9 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { autopilot, type Pilot } from '../src/game/autopilot';
 import { DT, Jump, T } from '../src/game/Jump';
 import { scoreJump } from '../src/game/score';
+import { type Air, CALM, W, Wind } from '../src/game/Wind';
 import { Hill, OBERSTDORF } from '../src/world/Hill';
 
 const hill = new Hill(OBERSTDORF);
+/** always the same wind, no gusts */
+const steady = (air: Partial<Air>) => new Wind(() => 0.5, { ...CALM, ...air });
+const calm = steady({});
 
 /** a repeatable Math.random */
 function seeded(seed: number) {
@@ -14,8 +18,8 @@ function seeded(seed: number) {
 	};
 }
 
-function fly(pilot: Pilot = {}, seed = 7) {
-	const j = new Jump(hill, seeded(seed));
+function fly(pilot: Pilot = {}, seed = 7, wind = calm) {
+	const j = new Jump(hill, seeded(seed), wind);
 	let top = 0;
 	for (let i = 0; i < 120 * 60 && j.phase !== 'done'; i++) {
 		j.step(autopilot(j, pilot), DT);
@@ -94,7 +98,7 @@ describe('the jump', () => {
 	});
 
 	test('tipping over forward ends in a fall', () => {
-		const j = new Jump(hill, seeded(3));
+		const j = new Jump(hill, seeded(3), calm);
 		while (j.phase !== 'done') j.step({ ...autopilot(j), ...(j.phase === 'air' ? { lean: 1 } : {}) }, DT);
 		expect(j.lost).toBe(true);
 		expect(j.landing).toBe('fall');
@@ -125,15 +129,15 @@ describe('the score', () => {
 
 describe('the help in the air', () => {
 	/** does what the hints say, a moment later */
-	const obey = (late: number, seed: number) => {
-		const j = new Jump(hill, seeded(seed));
+	const obey = (late: number, seed: number, wind = calm) => {
+		const j = new Jump(hill, seeded(seed), wind);
 		let since = 0;
-		const told: number[] = [];
+		const told: [number, number][] = [];
 		for (let i = 0; i < 120 * 60 && j.phase !== 'done'; i++) {
 			const input = autopilot(j, { land: 0 });
 			if (j.phase === 'air') {
-				told.push(j.advice);
-				input.lean = told[Math.max(0, told.length - 1 - Math.round(late / DT))]!;
+				told.push([j.advice, j.sideAdvice]);
+				[input.lean, input.steer] = told[Math.max(0, told.length - 1 - Math.round(late / DT))]!;
 				if (j.landNow()) since += DT;
 				input.action = since >= late && j.landT < 0;
 			}
@@ -149,11 +153,25 @@ describe('the help in the air', () => {
 				expect(j.distance).toBeGreaterThan(115);
 			}
 	});
+	test('in the wind it keeps the jumper up, though it no longer makes every jump a good one', () => {
+		const all: number[] = [];
+		for (let seed = 1; seed <= 40; seed++) {
+			const j = obey(0.3, seed * 7919, new Wind(seeded(seed * 7919)));
+			expect(j.lost, String(seed)).toBe(false);
+			all.push(j.distance);
+		}
+		const mean = all.reduce((a, b) => a + b) / all.length;
+		expect(mean).toBeGreaterThan(110);
+		expect(mean).toBeLessThan(135);
+		// 140 m is rare
+		expect(all.filter((d) => d >= 140).length).toBeLessThan(6);
+		expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(20);
+	});
 });
 
 test('the run-out is short, whatever the landing', () => {
 	for (const pilot of [{ land: 0.7 }, { land: 0.7, popOff: 0.2 }, { land: 0 }, { land: 0, popOff: 0.2 }]) {
-		const j = new Jump(hill, () => 0.3);
+		const j = new Jump(hill, () => 0.3, calm);
 		while (j.phase !== 'done') j.step(autopilot(j, pilot), DT);
 		expect(j.slideT).toBeLessThan(6);
 	}
@@ -161,10 +179,62 @@ test('the run-out is short, whatever the landing', () => {
 
 test('a fall is over soon, however short the jump', () => {
 	for (const pilot of [{ land: 0 }, { land: 0, popOff: 0.2 }, { land: 0, skill: 0 }, { land: 0, tip: true }, { land: 0, tip: true, popOff: 0.2 }]) {
-		const j = new Jump(hill, () => 0.3);
+		const j = new Jump(hill, () => 0.3, calm);
 		while (j.phase !== 'done') j.step(autopilot(j, pilot), DT);
 		expect(j.landing).toBe('fall');
 		expect(j.slideT).toBeGreaterThan(3.5);
 		expect(j.slideT).toBeLessThan(5.5);
 	}
+});
+
+describe('the wind', () => {
+	const at = (air: Partial<Air>, pilot: Pilot = { land: 0.6 }) => fly(pilot, 7, steady(air)).j;
+	test('from the front it carries, from behind it presses down', () => {
+		const still = at({}).distance;
+		expect(at({ along: 1 }).distance).toBeGreaterThan(still + 5);
+		expect(at({ along: -1 }).distance).toBeLessThan(still - 6);
+	});
+	test('from the side it tips the jumper over who does nothing', () => {
+		const fall = (side: number) => {
+			const j = new Jump(hill, seeded(7), steady({ side }));
+			while (j.phase !== 'done') j.step({ ...autopilot(j, { land: 0.6 }), steer: 0 }, DT);
+			return j;
+		};
+		for (const side of [-2, 2]) {
+			const j = fall(side);
+			expect(j.landing).toBe('fall');
+			expect(Math.sign(j.tilt || side)).toBe(side / 2);
+			expect(Math.sign(j.side)).toBe(side / 2);
+		}
+	});
+	test('held against, it costs little', () => {
+		const j = at({ side: 2 });
+		expect(j.landing).toBe('telemark');
+		expect(Math.abs(j.side)).toBeLessThan(6);
+		expect(j.distance).toBeGreaterThan(at({}).distance - 5);
+	});
+	test('a landing on a slant is no telemark, or a fall', () => {
+		const land = (tilt: number) => {
+			const j = new Jump(hill, seeded(7), calm);
+			while (j.phase !== 'done') {
+				j.step(autopilot(j, { land: 0.6 }), DT);
+				if (j.phase === 'air') [j.tilt, j.tiltRate] = [tilt, 0];
+			}
+			return j.landing;
+		};
+		expect([0, 15, -15, 30, -30].map(land)).toEqual(['telemark', 'two-feet', 'two-feet', 'fall', 'fall']);
+	});
+	test('is never a jump in the air, and stays believable', () => {
+		for (let seed = 1; seed < 60; seed++) {
+			const wind = new Wind(seeded(seed * 101));
+			let was = wind.at(0, 0);
+			for (let x = 0; x < 160; x += 0.2) {
+				const air = wind.at(x, x / 26);
+				expect(Math.abs(air.along - was.along) + Math.abs(air.side - was.side)).toBeLessThan(0.3);
+				expect(Math.abs(air.along)).toBeLessThan(-W.along[0] + W.gustAlong[1] * 2 + W.slow);
+				expect(Math.abs(air.side)).toBeLessThan(W.side + W.gustSide[1] * 2 + W.slow);
+				was = air;
+			}
+		}
+	});
 });

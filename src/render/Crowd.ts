@@ -1,4 +1,4 @@
-import { Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector2, Vector3 } from 'three';
 import { mulberry32 } from '../line/core/noise';
 import { patchAtmosphere } from '../line/render/Atmosphere';
 import { loadSpectators, SPECTATOR_KINDS } from '../line/render/Spectators';
@@ -90,6 +90,9 @@ export class Crowd {
 		});
 	}
 
+	/** the wind at the flags (m/s): across the hill and up it, in the world's x and z */
+	readonly wind = { value: new Vector2() };
+
 	private flags(hill: Hill) {
 		const spots: [number, number, number][] = [];
 		for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.L.x + 10; x += 14) {
@@ -105,15 +108,23 @@ export class Crowd {
 		const flag = new PlaneGeometry(0.62, 2.1, 5, 8).translate(0.31, 2.2, 0);
 		const pole = new CylinderGeometry(0.025, 0.035, 3.4, 5).translate(0, 1.7, 0);
 		const cloth = patchAtmosphere(new MeshStandardMaterial({ roughness: 0.8, side: DoubleSide, flatShading: true }), (shader) => {
-			shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace(
+			shader.uniforms.uFlagWind = this.wind;
+			shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uFlagWind;').replace(
 				'#include <begin_vertex>',
 				/* glsl */ `#include <begin_vertex>
 				{
 					vec2 ip = instanceMatrix[3].xz;
 					float fx = transformed.x / 0.62;
 					float ph = uTime * 3.1 + ip.x * 0.37 + ip.y * 0.21 - transformed.x * 5.0 + transformed.y * 0.8;
-					transformed.z += (sin(ph) * 0.11 + sin(ph * 2.3 + 1.7) * 0.04) * fx;
+					transformed.z += (sin(ph) * 0.11 + sin(ph * 2.3 + 1.7) * 0.04) * fx * (0.35 + 0.65 * min(1.0, length(uFlagWind) / 2.0));
 					transformed.x -= abs(sin(ph)) * 0.04 * fx;
+					// round the pole into the wind, a little restless; in no wind it hangs back to the pole
+					float strong = length(uFlagWind);
+					vec2 way = strong > 0.01 ? uFlagWind / strong : vec2(1.0, 0.0);
+					float rest = 0.18 * sin(uTime * 0.9 + ip.x * 0.5 + ip.y * 0.3);
+					way = vec2(way.x - way.y * rest, way.y + way.x * rest);
+					transformed.x *= 0.45 + 0.55 * smoothstep(0.0, 1.2, strong);
+					transformed.xz = vec2(way.x * transformed.x - way.y * transformed.z, way.y * transformed.x + way.x * transformed.z);
 				}`,
 			);
 		}, 'flag');
@@ -121,14 +132,14 @@ export class Crowd {
 		const poles = new InstancedMesh(pole, patchAtmosphere(new MeshStandardMaterial({ color: 0x2b2d36, roughness: 0.6 }), undefined, 'plain'), spots.length);
 		const colors = [0xf2f2ee, 0x3b6fae, 0xd8342a].map((c) => new Color(c));
 		spots.forEach(([x, side, y], i) => {
-			q.setFromAxisAngle(Y, Math.sin(i) * 0.3 + (side > 0 ? 0 : Math.PI));
-			m.compose(p.set(side, y, -x), q, s.setScalar(1));
+			m.compose(p.set(side, y, -x), q.identity(), s.setScalar(1));
 			flags.setMatrixAt(i, m);
 			poles.setMatrixAt(i, m);
 			flags.setColorAt(i, colors[i % 3]!);
 		});
 		for (const im of [flags, poles]) {
-			im.castShadow = true;
+			// the cloth turns in the shader only: its shadow wouldn't
+			im.castShadow = im === poles;
 			im.frustumCulled = false;
 			this.group.add(im);
 		}

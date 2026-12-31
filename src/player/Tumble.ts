@@ -6,6 +6,7 @@ import type { Hill } from '../world/Hill';
 
 const TAU = Math.PI * 2;
 const X = new Vector3(1, 0, 0);
+const Z = new Vector3(0, 0, 1);
 const Y = new Vector3(0, 1, 0);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -67,9 +68,12 @@ export class Tumble {
 		speed: number,
 		/** rad, the body's tilt against the snow as it touches down */
 		private readonly from: number,
+		/** rad, tilted to the side as it touches down */
+		private readonly tilt: number,
 		random: () => number,
 	) {
-		this.side = random() < 0.5 ? 1 : -1;
+		// tilted, it goes over to that side
+		this.side = (tilt ? tilt < 0 : random() < 0.5) ? 1 : -1;
 		this.time = Math.min(F.longest, lasts * F.part);
 		this.turns = Math.max(1, Math.round(this.time / F.turn));
 		this.hard = Math.min(1.1, speed / 26) * (0.85 + random() * 0.3);
@@ -106,7 +110,7 @@ export class Tumble {
 		const from = this.from * (1 - smooth(0, 0.6, t));
 		this.roll = from + back + this.turns * TAU * (1 - (1 - this.u) ** EASE);
 		const yaw = side * F.across[kind] * (late ? smooth(0.12, 0.6, t) : smooth(0.35, 1, this.u));
-		this.turn.setFromAxisAngle(X, this.roll).multiply(this.q.setFromAxisAngle(Y, yaw));
+		this.turn.setFromAxisAngle(X, this.roll).multiply(this.q.setFromAxisAngle(Y, yaw)).multiply(this.q.setFromAxisAngle(Z, this.tilt * (1 - smooth(0, 0.6, t))));
 		this.flail = smooth(0, 0.3, t) * (1 - this.u) ** 0.7;
 		this.hop = 0;
 		let s = t - start;

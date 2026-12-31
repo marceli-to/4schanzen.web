@@ -1,4 +1,5 @@
 import type { Hill } from '../world/Hill';
+import { type Air, Wind } from './Wind';
 
 /** the physics step (s) */
 export const DT = 1 / 120;
@@ -11,7 +12,7 @@ export const T = {
 	crouchDrag: 0.0021,
 	/** take-off: best pressed this long before the edge (s), how forgiving, the speed it gives off the table (m/s) */
 	popLead: 0.08,
-	popWidth: 0.1,
+	popWidth: 0.08,
 	popMin: 1,
 	popMax: 2.5,
 	/** still counts this long after the edge (s) */
@@ -22,17 +23,33 @@ export const T = {
 	best: 36,
 	stall: 82,
 	tip: 6,
-	liftMax: 0.84,
+	liftMax: 0.83,
 	dragMin: 0.45,
 	dragRise: 0.3,
 	/** just off the edge the body is still upright and comes forward at this rate (°, °/s) */
 	startAttack: 62,
 	startRate: -34,
 	/** the balance: it runs away from the best angle, the player holds it (°/s² per °, 1/s, °/s²) */
-	unstable: 2.2,
+	unstable: 2.8,
 	damping: 1.6,
 	control: 95,
-	gust: 20,
+	gust: 25,
+	/** a change of the wind along the hill tips the body (°/s per m/s) */
+	kick: 13,
+	/** the same balance to the side: tilt 0 is best (°/s² per °, 1/s, °/s²), and what the side wind does (°/s² per m/s) */
+	tiltUnstable: 2.2,
+	tiltDamping: 1.6,
+	steer: 80,
+	sideGust: 17,
+	/** tilted this far the jumper tips over (°) */
+	tiltOver: 48,
+	/** a landing tilted more than this isn't a telemark, or is a fall (°) */
+	tiltTelemark: 10,
+	tiltFall: 22,
+	/** m² the side wind gets hold of */
+	sideArea: 0.6,
+	/** m beside the middle, at most */
+	sideMax: 8,
 	/** landing: s the telemark needs, and a landing on two feet; every metre past the hill size needs more */
 	telemark: 0.34,
 	twoFeet: 0.12,
@@ -54,11 +71,16 @@ export type FallKind = 'forward' | 'late';
 export interface JumpInput {
 	/** −1 lean back … 1 lean forward */
 	lean: number;
+	/** −1 to the left … 1 to the right */
+	steer: number;
 	/** pressed in this step */
 	action: boolean;
 }
 
 const RAD = Math.PI / 180;
+/** the wind follows the landing hill */
+const WIND_X = Math.cos(34 * RAD);
+const WIND_Y = Math.sin(34 * RAD);
 
 export class Jump {
 	phase: Phase = 'bar';
@@ -83,6 +105,16 @@ export class Jump {
 	attackRate = 0;
 	/** tipped over forward: this ends in a fall */
 	lost = false;
+	/** ° tilted to the right (+) or the left (−), and how fast it changes */
+	tilt = 0;
+	tiltRate = 0;
+	/** m to the right of the hill's middle, and m/s */
+	side = 0;
+	vSide = 0;
+	/** the wind where the jumper is */
+	air: Air;
+	/** s since the jumper sat on the bar */
+	time = 0;
 	/** s since the landing was pressed; −1: not yet */
 	landT = -1;
 	landing: Landing | null = null;
@@ -96,19 +128,25 @@ export class Jump {
 	/** mean distance from the best attack angle over the flight (°) */
 	wobble = 0;
 	private wobbleSum = 0;
+	/** mean tilt over the flight (°) */
+	slant = 0;
+	private slantSum = 0;
 	private readonly phases: number[];
 
 	constructor(
 		readonly hill: Hill,
 		/** 0..1, repeatable: the gusts of this jump */
 		random: () => number = Math.random,
+		readonly wind = new Wind(random),
 	) {
 		this.phases = [random(), random(), random()].map((r) => r * Math.PI * 2);
+		this.air = wind.at(0, 0);
 		this.toEdge = hill.spec.inrun;
 		this.onTrack();
 	}
 
 	step(input: JumpInput, dt = DT) {
+		this.time += dt;
 		if (this.phase === 'bar') {
 			if (input.action) this.phase = 'inrun';
 		} else if (this.phase === 'inrun') this.stepInrun(input, dt);
@@ -152,6 +190,11 @@ export class Jump {
 		this.pop(T.popMin + (T.popMax - T.popMin) * this.popQuality);
 	}
 
+	/** the wind a moment (s) ahead on the way; not off yet: of the whole hill */
+	ahead(s: number): Air {
+		return this.phase === 'air' ? this.wind.at(this.x + this.vx * s, this.time + s) : this.wind.mean(this.time);
+	}
+
 	private setPop(error: number) {
 		this.popError = error;
 		this.popQuality = Math.exp(-((error / T.popWidth) ** 2));
@@ -179,6 +222,10 @@ export class Jump {
 		const [a, b, c] = this.phases as [number, number, number];
 		const t = this.airTime;
 		const gust = Math.sin(t * 2.3 + a) + 0.7 * Math.sin(t * 4.1 + b) + 0.4 * Math.sin(t * 7.3 + c);
+		const before = this.air.along;
+		this.air = this.wind.at(this.x, this.time);
+		// not at the edge: the body only leaves the hill's shelter there
+		if (t > dt * 1.5) this.attackRate += T.kick * (this.air.along - before);
 		const acc = T.unstable * (this.attack - T.best) - T.damping * this.attackRate - T.control * input.lean + T.gust * gust * Math.min(1, t);
 		this.attackRate += acc * dt;
 		this.attack += this.attackRate * dt;
@@ -187,20 +234,50 @@ export class Jump {
 			this.attackRate = Math.min(0, this.attackRate);
 		}
 		if (this.attack < T.tip) this.lost = true;
+		this.stepTilt(input, dt);
 		if (this.lost) this.attack = Math.max(-20, this.attack);
-		if (t > 0.8) this.wobbleSum += Math.abs(this.attack - T.best) * dt;
+		if (t > 0.8) {
+			this.wobbleSum += Math.abs(this.attack - T.best) * dt;
+			this.slantSum += Math.abs(this.tilt) * dt;
+		}
 
-		const v = Math.hypot(this.vx, this.vy);
+		// against the air, which itself moves up the hill or down it
+		const { along } = this.air;
+		const rx = this.vx + along * WIND_X;
+		const ry = this.vy - along * WIND_Y;
+		const v = Math.hypot(rx, ry);
 		const { lift, drag } = this.areas();
 		const k = T.air * v;
-		const ax = -k * drag * this.vx - k * lift * this.vy;
-		const ay = -k * drag * this.vy + k * lift * this.vx - T.gravity;
+		// tilted, a part of the lift goes to the side
+		const up = lift * Math.cos(this.tilt * RAD * 1.4);
+		const ax = -k * drag * rx - k * up * ry;
+		const ay = -k * drag * ry + k * up * rx - T.gravity;
+		this.vSide += k * (lift * v * Math.sin(this.tilt * RAD) + T.sideArea * (this.air.side - this.vSide)) * dt;
+		this.moveSide(dt);
 		this.vx += ax * dt;
 		this.vy += ay * dt;
 		this.x += this.vx * dt;
 		this.y += this.vy * dt;
 		this.speed = Math.hypot(this.vx, this.vy);
 		if (this.y <= this.hill.height(this.x)) this.touchDown();
+	}
+
+	/** the wind from the side rolls the jumper over, they hold against it */
+	private stepTilt(input: JumpInput, dt: number) {
+		const wind = T.sideGust * this.air.side * Math.min(1, this.airTime);
+		this.tiltRate += (T.tiltUnstable * this.tilt - T.tiltDamping * this.tiltRate + T.steer * input.steer + wind) * dt;
+		this.tilt += this.tiltRate * dt;
+		if (Math.abs(this.tilt) < T.tiltOver) return;
+		this.lost = true;
+		this.tilt = Math.sign(this.tilt) * T.tiltOver;
+		this.tiltRate = 0;
+	}
+
+	private moveSide(dt: number) {
+		this.side += this.vSide * dt;
+		if (Math.abs(this.side) < T.sideMax) return;
+		this.side = Math.sign(this.side) * T.sideMax;
+		this.vSide = 0;
 	}
 
 	/** touches the snow within `t` s if the landing is pressed now */
@@ -226,6 +303,12 @@ export class Jump {
 		return off > 6 ? 1 : off < -6 ? -1 : 0;
 	}
 
+	/** the same to the side: 1 right, −1 left */
+	get sideAdvice(): -1 | 0 | 1 {
+		const off = this.tilt + this.tiltRate * 0.25;
+		return off > 6 ? -1 : off < -6 ? 1 : 0;
+	}
+
 	/** lift and drag areas (m²) at this attack angle */
 	areas() {
 		const off = (this.attack - T.best) / (this.attack > T.best ? T.stall - T.best : T.best - T.tip);
@@ -244,9 +327,11 @@ export class Jump {
 		this.y = hill.height(this.x);
 		this.distance = Math.round(hill.distanceAt(this.x) * 2) / 2;
 		this.wobble = this.wobbleSum / Math.max(0.1, this.airTime - 0.8);
+		this.slant = this.slantSum / Math.max(0.1, this.airTime - 0.8);
 		const need = this.telemarkTime(this.distance);
-		if (this.lost || this.landT < need - T.telemark + T.twoFeet) this.landing = 'fall';
-		else this.landing = this.landT >= need ? 'telemark' : 'two-feet';
+		const tilt = Math.abs(this.tilt);
+		if (this.lost || tilt > T.tiltFall || this.landT < need - T.telemark + T.twoFeet) this.landing = 'fall';
+		else this.landing = this.landT >= need && tilt <= T.tiltTelemark ? 'telemark' : 'two-feet';
 		const s = hill.slope(this.x);
 		this.speed = Math.max(0, this.vx * Math.cos(s) - this.vy * Math.sin(s));
 		this.phase = 'slide';
@@ -290,5 +375,8 @@ export class Jump {
 		this.vy = -Math.sin(s) * this.speed;
 		this.x += this.vx * dt;
 		this.y = this.hill.height(this.x);
+		this.tilt *= Math.exp(-6 * dt);
+		this.vSide *= Math.exp(-1.2 * dt);
+		this.moveSide(dt);
 	}
 }

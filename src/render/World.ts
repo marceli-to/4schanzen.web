@@ -1,4 +1,4 @@
-import { type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { type PerspectiveCamera, type Scene, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { render as R } from '../line/config';
 import { atmo } from '../line/render/Atmosphere';
 import { View } from '../line/render/CulledMesh';
@@ -21,6 +21,7 @@ import { buildSchattenberg } from './Schattenberg';
 
 const SNOW: Weights = [1, 0, 0, 0];
 const RIGHT = new Vector3(1, 0, 0);
+const v = new Vector2();
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** everything round the jumper: Line's sky, light, snow, trees, people and picture, on our hill */
@@ -35,6 +36,7 @@ export class World {
 	private readonly post: Post;
 	private readonly vel = new Vector3();
 	private readonly stamped = new Vector3();
+	private readonly air = new Vector2();
 	private landed = false;
 
 	constructor(private readonly renderer: WebGLRenderer, scene: Scene, private readonly camera: PerspectiveCamera, private readonly hill: Hill, phone: boolean, time: string | null) {
@@ -54,7 +56,8 @@ export class World {
 		scene.add(buildLand(hill), buildHill(hill), buildSchattenberg(hill), this.forest.group, this.crowd.group);
 		this.particles = new Particles(scene);
 		this.particles.quality = phone ? 0.6 : 1;
-		this.particles.setAmbient(SNOW, 0, 0);
+		// enough flakes to see the wind by
+		this.particles.setAmbient(SNOW, 0.6, 0);
 		this.particles.setDust(0.6);
 		this.trails = new TrailMap(renderer);
 		this.post = new Post(renderer, scene, camera);
@@ -83,6 +86,13 @@ export class World {
 		atmo.uTime.value += dt;
 		this.forest.update(camera, this.view);
 		this.snow(dt, j, pos, slope, tumble);
+		// flags and snowflakes go with the wind on the jumper's way, not at once
+		const { along, side } = j.ahead(0.5);
+		this.air.lerp(v.set(side, along), 1 - Math.exp(-5 * dt));
+		this.crowd.wind.value.copy(this.air);
+		this.particles.carried.x += this.air.x * 2 * dt;
+		this.particles.carried.y += this.air.y * 1.3 * dt;
+		this.particles.carried.z += this.air.y * 2 * dt;
 		this.crowd.update(dt);
 		this.particles.update(dt);
 		this.trails.update(dt, pos.x, pos.z);

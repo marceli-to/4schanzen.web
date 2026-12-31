@@ -1,9 +1,10 @@
 import { NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { Wind } from './audio/wind';
+import { Wind as WindSound } from './audio/wind';
 import { advanceLoop } from './core/loop';
 import { autopilot } from './game/autopilot';
 import { DT, Jump } from './game/Jump';
 import { scoreJump } from './game/score';
+import { Wind } from './game/Wind';
 import { Input } from './input';
 import { Jumper } from './player/Jumper';
 import { World } from './render/World';
@@ -11,14 +12,19 @@ import { Hud } from './ui/Hud';
 import { Hill, OBERSTDORF } from './world/Hill';
 
 const params = new URLSearchParams(location.search);
-/** ?auto: jumps by itself; ?fall=forward|late: and falls; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night */
+/** ?auto: jumps by itself; ?fall=forward|late: and falls; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night; ?wind=along,side: this wind, without gusts (m/s; + from the front, + to the right) */
 const FALL = params.get('fall');
 const AUTO = params.has('auto') || !!FALL;
 const SIDE = params.has('side');
 const LOOK = params.get('look')?.split(',').map(Number);
+const WIND = params.get('wind')?.split(',').map(Number);
 const PHONE = matchMedia('(pointer: coarse)').matches;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const BEST = `4schanzen.best.${OBERSTDORF.name}`;
+/** a new name when the jumping changes so much that old distances don't compare (2: the wind) */
+const BEST = `4schanzen.best2.${OBERSTDORF.name}`;
+/** jumps made; the first few say which way to lean */
+const JUMPS = '4schanzen.jumps';
+const TEACH = 3;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -36,12 +42,14 @@ scene.add(jumper.root);
 
 const input = new Input(canvas);
 const hud = new Hud();
-const wind = new Wind();
+const wind = new WindSound();
 input.onGesture = () => wind.start();
 input.onMute = () => (wind.muted = !wind.muted);
 
+const newJump = () => new Jump(hill, Math.random, new Wind(Math.random, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 }));
+let jumps = Number(localStorage.getItem(JUMPS)) || 0;
 let best = Number(localStorage.getItem(BEST)) || 0;
-let jump = new Jump(hill);
+let jump = newJump();
 let shown = false;
 const prev = new Vector3();
 const pos = new Vector3();
@@ -54,18 +62,20 @@ let shake = 0;
 let shakeT = 0;
 
 function restart() {
-	jump = new Jump(hill);
+	jump = newJump();
 	jumper.reset();
 	world.reset();
 	hud.result(null);
+	hud.teach = jumps < TEACH;
 	shown = false;
 	cut = true;
 	shake = 0;
-	prev.set(0, jump.y, -jump.x);
+	prev.set(jump.side, jump.y, -jump.x);
 }
 
 function finish() {
 	shown = true;
+	if (!AUTO) localStorage.setItem(JUMPS, String(++jumps));
 	if (!AUTO && jump.landing !== 'fall' && jump.distance > best) {
 		best = jump.distance;
 		localStorage.setItem(BEST, String(best));
@@ -150,12 +160,12 @@ function frame(now: number) {
 	// a press in a frame without a step waits for the next one
 	if (!steps && keys.action) input.again();
 	for (let i = 0; i < steps; i++) {
-		prev.set(0, jump.y, -jump.x);
+		prev.set(jump.side, jump.y, -jump.x);
 		jump.step(AUTO ? autopilot(jump, FALL ? { land: 0, tip: FALL === 'forward' } : {}) : keys, DT);
 		keys.action = false;
 	}
 	if (jump.phase === 'done' && !shown) finish();
-	pos.set(0, jump.y, -jump.x).sub(prev).multiplyScalar(alpha).add(prev);
+	pos.set(jump.side, jump.y, -jump.x).sub(prev).multiplyScalar(alpha).add(prev);
 	const slope = jump.phase === 'air' ? jump.descent : jump.phase === 'bar' || jump.phase === 'inrun' ? hill.inrun(jump.toEdge).angle : hill.slope(jump.x);
 	jumper.update(dt, jump, pos, slope);
 	const hit = jumper.tumble?.hit;
@@ -170,7 +180,7 @@ function frame(now: number) {
 	look.project(camera);
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
-	wind.update(jump.speed, jump.phase === 'air');
+	wind.update(jump.speed, jump.phase === 'air', jump.phase === 'air' ? jump.wind.gust(jump.x + jump.vx * 0.5) : 0);
 	world.render(dt, jump, pos, slope, jumper.tumble);
 	requestAnimationFrame(frame);
 }

@@ -69,6 +69,8 @@ export class Particles {
 	readonly points: Points;
 	readonly ambient: Points;
 	private ambientMat: ShaderMaterial;
+	/** m the wind has carried the snowflakes so far (this game's: a wind that changes) */
+	readonly carried = new Vector3();
 	/** a ski area: fine ice dust hanging near the camera, so the eye has something close to see go by at any speed */
 	readonly dust: Points;
 	private dustMat: ShaderMaterial;
@@ -513,7 +515,7 @@ export class Particles {
 	update(dt: number) {
 		this.ambientMat.uniforms.uT!.value += dt;
 		// keep the ambient field anchored to the world, not the camera
-		this.ambientMat.uniforms.uWorldOff!.value.copy(origin);
+		this.ambientMat.uniforms.uWorldOff!.value.copy(origin).sub(this.carried);
 		this.dustMat.uniforms.uT!.value += dt;
 		this.dustMat.uniforms.uWorldOff!.value.copy(origin);
 		const P = this.pos;

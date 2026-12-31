@@ -1,17 +1,17 @@
 import type { JumpInput } from './game/Jump';
 
-/** Space / Enter, ↑ ↓ or W S; touch: the left half leans by dragging, a tap on the right half is the action */
+/** Space / Enter, the arrows or W A S D; touch: the left half leans by dragging (up, down and to the sides), a tap on the right half is the action */
 export class Input {
 	private readonly held = new Set<string>();
 	private pressed = false;
-	private drag: { id: number; y: number; lean: number } | null = null;
+	private drag: { id: number; x: number; y: number; lean: number; steer: number } | null = null;
 	onGesture: () => void = () => {};
 	onMute: () => void = () => {};
 
 	constructor(el: HTMLElement) {
 		addEventListener('keydown', (e) => {
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
-			if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+			if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 			if (e.repeat) return;
 			this.onGesture();
 			this.held.add(e.code);
@@ -22,11 +22,14 @@ export class Input {
 		addEventListener('blur', () => this.held.clear());
 		el.addEventListener('pointerdown', (e) => {
 			this.onGesture();
-			if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2) this.drag = { id: e.pointerId, y: e.clientY, lean: 0 };
+			if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lean: 0, steer: 0 };
 			else this.pressed = true;
 		});
 		el.addEventListener('pointermove', (e) => {
-			if (this.drag?.id === e.pointerId) this.drag.lean = Math.max(-1, Math.min(1, (this.drag.y - e.clientY) / 60));
+			if (this.drag?.id !== e.pointerId) return;
+			const part = (px: number) => Math.max(-1, Math.min(1, px / 60));
+			this.drag.lean = part(this.drag.y - e.clientY);
+			this.drag.steer = part(e.clientX - this.drag.x);
 		});
 		const end = (e: PointerEvent) => {
 			if (this.drag?.id === e.pointerId) this.drag = null;
@@ -44,8 +47,9 @@ export class Input {
 	read(): JumpInput {
 		const on = (...codes: string[]) => (codes.some((c) => this.held.has(c)) ? 1 : 0);
 		const lean = this.drag ? this.drag.lean : on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS');
+		const steer = this.drag ? this.drag.steer : on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA');
 		const action = this.pressed;
 		this.pressed = false;
-		return { lean, action };
+		return { lean, steer, action };
 	}
 }

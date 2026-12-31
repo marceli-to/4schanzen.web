@@ -3,7 +3,7 @@ import { Tumble } from '../src/player/Tumble';
 
 /** every hit of a fall, at this frame rate */
 function hits(kind: 'forward' | 'late', lasts: number, dt: number) {
-	const t = new Tumble(kind, lasts, 26, 0.3, () => 0.5);
+	const t = new Tumble(kind, lasts, 26, 0.3, 0, () => 0.5);
 	const out: { at: number; hard: number; hop: number }[] = [];
 	for (let s = 0; s <= lasts; s += dt) {
 		t.at(s);
