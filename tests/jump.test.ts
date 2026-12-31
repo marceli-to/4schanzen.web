@@ -172,6 +172,38 @@ test('blown over by the side wind, holding the key brings the jumper back', () =
 	expect(Math.abs(j.tilt)).toBeLessThan(6);
 });
 
+test('pressed much too early, the key does nothing', () => {
+	const jumped = (early: boolean) => {
+		const j = new Jump(hill, seeded(7), calm);
+		let pressed = 0;
+		while (j.phase !== 'slide') {
+			const input = autopilot(j, { land: 0.6 });
+			// again and again, just off the bar and just off the table
+			const off = (j.phase === 'inrun' && j.toEdge > 1.05 * j.speed) || (j.phase === 'air' && j.airTime > 0.1 && !j.landsWithin(1.6));
+			if (early && off) {
+				input.action = true;
+				pressed++;
+			}
+			j.step(input, DT);
+			if (off) expect(j.landT).toBe(-1);
+			if (off && j.phase === 'inrun') expect(j.popT).toBe(-1);
+		}
+		return { d: j.distance, pop: j.popError, landing: j.landing, pressed };
+	};
+	const { pressed, ...early } = jumped(true);
+	expect(pressed).toBeGreaterThan(600);
+	const { pressed: none, ...clean } = jumped(false);
+	expect(none).toBe(0);
+	expect(early).toEqual(clean);
+});
+
+test('a little too early it still counts, as a bad take-off', () => {
+	const j = new Jump(hill, seeded(7), calm);
+	while (j.phase !== 'air') j.step(autopilot(j, { popOff: -0.5 }), DT);
+	expect(j.popError).toBeLessThan(-0.4);
+	expect(j.popQuality).toBeLessThan(0.01);
+});
+
 test('leaning too far forward is caught with a short press back', () => {
 	const j = new Jump(hill, () => 0.5, calm);
 	while (j.phase !== 'air' || j.airTime < 0.8) j.step(autopilot(j), DT);

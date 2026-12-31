@@ -15,6 +15,8 @@ export const T = {
 	popWidth: 0.08,
 	popMin: 1.4,
 	popMax: 3.1,
+	/** pressed longer than this before the edge (s) it does nothing: nobody means the take-off there */
+	popFrom: 1,
 	/** still counts this long after the edge (s) */
 	popGrace: 0.06,
 	/** air density / 2 / mass: times an area (m²), the drag or lift per v² */
@@ -50,6 +52,8 @@ export const T = {
 	sideArea: 0.6,
 	/** m beside the middle, at most */
 	sideMax: 8,
+	/** pressed longer than this before the snow (s) the landing does nothing either */
+	landFrom: 1.5,
 	/** landing: s the telemark needs, and a landing on two feet; every metre past the hill size needs more */
 	telemark: 0.34,
 	twoFeet: 0.12,
@@ -171,7 +175,7 @@ export class Jump {
 	private stepInrun(input: JumpInput, dt: number) {
 		const p = this.hill.inrun(this.toEdge);
 		const v = this.speed;
-		if (input.action && this.popT < 0) {
+		if (input.action && this.popT < 0 && this.toEdge < T.popFrom * v) {
 			this.popT = 0;
 			this.setPop(T.popLead - this.toEdge / Math.max(v, 1));
 		} else if (this.popT >= 0) this.popT += dt;
@@ -215,7 +219,7 @@ export class Jump {
 				this.popT = 0;
 				this.setPop(T.popLead + this.airTime);
 				this.pop((T.popMax - T.popMin) * this.popQuality);
-			} else if (this.landT < 0 && this.airTime > 0.5) this.landT = 0;
+			} else if (this.landT < 0 && this.airTime > 0.5 && this.landsWithin(T.landFrom)) this.landT = 0;
 		}
 		if (this.landT >= 0) this.landT += dt;
 

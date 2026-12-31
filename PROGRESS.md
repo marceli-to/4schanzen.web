@@ -88,6 +88,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   landing angle 35.5°. Not found, so chosen within the norm: r1, h/n, βP, rL, r2, the outrun. Sources differ on the inrun
   (99 or 108 m; 99 used: it gives 92.6 km/h, published 93.2).
 - **Lift and drag are tuned, not measured:** a perfect jump in still air is about 135 m, 140 m needs wind from the front (hill record 143.5 to 144.5 m).
+- **Space does nothing when it can't be meant** (Marcel, 2026-12-31): more than 1 s before the edge (`popFrom`), and in the air more than 1.5 s before
+  the snow (`landFrom`).
 - **The lean stops soon after the key is let go** (`damping` 1.6 → 3, `control` 95 → 120; Marcel, 2026-12-31): stopping it out of the green took
   0.45 s of the other key, now 0.25 s. The same to the side
   (`tiltDamping` 1.6 → 3.5, `steer` 80 → 160): from 20° in 2 m/s of side wind the key didn't bring the jumper back at all, now it takes 0.9 s.
