@@ -38,8 +38,8 @@ export const T = {
 	kick: 13,
 	/** the same balance to the side: tilt 0 is best (°/s² per °, 1/s, °/s²), and what the side wind does (°/s² per m/s) */
 	tiltUnstable: 2.2,
-	tiltDamping: 1.6,
-	steer: 80,
+	tiltDamping: 3.5,
+	steer: 160,
 	sideGust: 17,
 	/** tilted this far the jumper tips over (°) */
 	tiltOver: 48,

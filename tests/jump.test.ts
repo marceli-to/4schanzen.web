@@ -160,6 +160,18 @@ test('the time left until the landing runs down to its moment', () => {
 	expect(steps * DT).toBeLessThan(1.4);
 });
 
+test('blown over by the side wind, holding the key brings the jumper back', () => {
+	const j = new Jump(hill, () => 0.5, steady({ side: 2 }));
+	while (j.phase !== 'air' || j.airTime < 1.2) j.step(autopilot(j), DT);
+	[j.tilt, j.tiltRate] = [20, 10];
+	let t = 0;
+	for (; j.tilt > 6 && t < 2; t += DT) j.step({ lean: autopilot(j).lean, steer: -1, action: false }, DT);
+	expect(t).toBeLessThan(1.1);
+	// let go, it doesn't swing over to the other side
+	for (let u = 0; u < 0.4; u += DT) j.step({ lean: 0, steer: 0, action: false }, DT);
+	expect(Math.abs(j.tilt)).toBeLessThan(6);
+});
+
 test('leaning too far forward is caught with a short press back', () => {
 	const j = new Jump(hill, () => 0.5, calm);
 	while (j.phase !== 'air' || j.airTime < 0.8) j.step(autopilot(j), DT);
