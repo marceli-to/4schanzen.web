@@ -53,6 +53,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - The result card in three parts: the distance (with the best, or «Neue Bestweite»), how the jump went, the points as a sum with the marks
     beside «Haltung». R isn't mentioned any more. It has a real button (`onAgain`); on a phone the card is low, clear of the jumper, fallen or not.
   - Checked at 1280 and 360 px in headless Chrome, not on a real phone.
+- **Deploy** (2026-12-31): `./deploy.sh` (`--dry-run` only shows it) tests and builds the last commit and syncs `dist/` to Hostpoint,
+  https://flieg-simi-flieg.kimiyu.ch. Server settings (https, caching, compression, noindex) are in `public/.htaccess`.
 
 ## Next
 

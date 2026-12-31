@@ -1,0 +1,30 @@
+# Deployed with the game (see deploy.sh).
+
+Options -Indexes
+
+# https only. Certificate validation under /.well-known/ stays reachable over plain http.
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+AddType model/gltf-binary .glb
+AddType font/woff2 .woff2
+
+# the script and the models get a good deal smaller
+<IfModule mod_deflate.c>
+	AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript model/gltf-binary
+</IfModule>
+
+# Files in /assets/ have a hash in their name and can be kept for a year. Everything else keeps its address
+# across deploys: checked on every visit (a cheap 304), so new models never meet an old script.
+<IfModule mod_headers.c>
+	Header set Cache-Control "no-cache"
+	<If "%{REQUEST_URI} =~ m#^/assets/#">
+		Header set Cache-Control "public, max-age=31536000, immutable"
+	</If>
+	Header always set X-Content-Type-Options "nosniff"
+	Header always set Referrer-Policy "strict-origin-when-cross-origin"
+	# not for search engines yet (index.html says so too)
+	Header always set X-Robots-Tag "noindex"
+</IfModule>
