@@ -122,3 +122,31 @@ describe('the score', () => {
 		expect(T.best).toBeGreaterThan(T.tip);
 	});
 });
+
+describe('the help in the air', () => {
+	/** does what the hints say, a moment later */
+	const obey = (late: number, seed: number) => {
+		const j = new Jump(hill, seeded(seed));
+		let since = 0;
+		const told: number[] = [];
+		for (let i = 0; i < 120 * 60 && j.phase !== 'done'; i++) {
+			const input = autopilot(j, { land: 0 });
+			if (j.phase === 'air') {
+				told.push(j.advice);
+				input.lean = told[Math.max(0, told.length - 1 - Math.round(late / DT))]!;
+				if (j.landNow()) since += DT;
+				input.action = since >= late && j.landT < 0;
+			}
+			j.step(input, DT);
+		}
+		return j;
+	};
+	test('whoever follows it flies far and lands a telemark', () => {
+		for (const late of [0.1, 0.25, 0.4])
+			for (const seed of [3, 77, 901, 4242]) {
+				const j = obey(late, seed);
+				expect(j.landing, `${late} ${seed}`).toBe('telemark');
+				expect(j.distance).toBeGreaterThan(115);
+			}
+	});
+});

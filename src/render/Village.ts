@@ -27,7 +27,7 @@ export async function buildVillage(hill: Hill) {
 	const houses: Matrix4[][] = HOUSES.map(() => []);
 	for (let i = 0; i < 16; i++)
 		for (let j = -9; j < 9; j++) {
-			const x = hill.end + 90 + (i + hash2(i, j, 41) * 0.6) * 34;
+			const x = hill.end + 120 + (i + hash2(i, j, 41) * 0.6) * 34;
 			const side = (j + 0.5 + (hash2(i, j, 42) - 0.5) * 0.6) * 36;
 			if (hash2(i, j, 43) > 0.42 || !inVillage(hill, x, side)) continue;
 			const pick = hash2(i, j, 44);
@@ -42,7 +42,7 @@ export async function buildVillage(hill: Hill) {
 	const a = new Vector3();
 	const b = new Vector3();
 	for (const s of [-1, 1])
-		for (let x = 24; x < hill.end - 5; x += 9.6) {
+		for (let x = 24; x < hill.L.x + 8; x += 9.6) {
 			const end = (v: Vector3, at: number) => v.set(s * (halfWidth(hill, at) + 0.8), hill.height(at) + 0.15, -at);
 			end(a, x);
 			end(b, x + 9.6);

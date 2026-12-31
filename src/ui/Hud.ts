@@ -4,9 +4,9 @@ import type { Score } from '../game/score';
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const num = (v: number) => v.toFixed(1).replace('.', ',');
 
-/** ° shown on the bar, from the bottom (tipping over) to the top (upright) */
+/** ° shown on the bar: the top is leaning forward, so the needle goes the way of the key */
 const SHOW = [0, 76] as const;
-const at = (deg: number) => 100 - Math.min(100, Math.max(0, ((deg - SHOW[0]) / (SHOW[1] - SHOW[0])) * 100));
+const at = (deg: number) => Math.min(100, Math.max(0, ((deg - SHOW[0]) / (SHOW[1] - SHOW[0])) * 100));
 
 const LANDINGS = { telemark: 'Telemark', 'two-feet': 'Beidbeinig gelandet', fall: 'Sturz' };
 
@@ -15,12 +15,8 @@ export class Hud {
 
 	constructor() {
 		const good = document.querySelector<HTMLElement>('.bar .good')!;
-		good.style.top = `${at(T.best + 6)}%`;
-		good.style.height = `${at(T.best - 6) - at(T.best + 6)}%`;
-		// up is upright, as the jumper's body is
-		const [top, bottom] = document.querySelectorAll<HTMLElement>('#angle span');
-		top!.textContent = 'zu steil';
-		bottom!.textContent = 'zu flach';
+		good.style.top = `${at(T.best - 6)}%`;
+		good.style.height = `${at(T.best + 6) - at(T.best - 6)}%`;
 	}
 
 	update(j: Jump) {
@@ -29,14 +25,22 @@ export class Hud {
 		$('distance').textContent = num(j.landing ? j.distance : Math.max(0, j.hill.distanceAt(j.x)));
 		$('angle').hidden = j.phase !== 'air';
 		$('needle').style.top = `${at(j.attack)}%`;
-		$('hint').textContent = this.hint(j);
+		// written only when it changes: it's read out
+		const hint = this.hint(j);
+		if ($('hint').textContent !== hint) $('hint').textContent = hint;
+		$('hint').classList.toggle('now', j.landNow());
 	}
 
 	private hint(j: Jump) {
 		const press = this.touch ? 'Rechts tippen' : 'Leertaste';
 		if (j.phase === 'bar') return `${press}: los`;
 		if (j.phase === 'inrun') return j.popT < 0 ? `${press}: Absprung, kurz vor der Kante` : '';
-		if (j.phase === 'air' && j.landT < 0) return this.touch ? 'Links ziehen: Lage halten. Rechts tippen: Landung' : '↑ Vorlage, ↓ Rücklage. Leertaste: Landung';
+		if (j.phase === 'air' && j.landT < 0) {
+			if (j.landNow()) return `${press}: landen!`;
+			if (j.advice > 0) return this.touch ? 'Links nach oben ziehen: nach vorne' : '↑ nach vorne lehnen';
+			if (j.advice < 0) return this.touch ? 'Links nach unten ziehen: zurück' : '↓ zurücklehnen';
+			return 'Gut so, Lage halten';
+		}
 		return '';
 	}
 

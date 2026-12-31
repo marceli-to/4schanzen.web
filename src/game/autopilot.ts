@@ -19,11 +19,7 @@ export function autopilot(j: Jump, { popOff = 0, skill = 1, aim = 0, land = 0.42
 	if (j.phase === 'air') {
 		const e = j.attack - (T.best + aim);
 		out.lean = Math.max(-1, Math.min(1, skill * (e * 0.12 + j.attackRate * 0.06)));
-		if (land > 0 && j.landT < 0) {
-			const x = j.x + j.vx * land;
-			const y = j.y + j.vy * land - (T.gravity * 0.4 * land * land) / 2;
-			out.action = y <= j.hill.height(x);
-		}
+		if (land > 0 && j.landT < 0) out.action = j.landsWithin(land);
 	}
 	return out;
 }

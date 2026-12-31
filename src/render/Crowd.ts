@@ -4,8 +4,9 @@ import { patchAtmosphere } from '../line/render/Atmosphere';
 import { loadSpectators, SPECTATOR_KINDS } from '../line/render/Spectators';
 import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
+import { wayRound } from '../world/stands';
 
-/** the crowd and the flags, after Line's Venue.ts: people on the banks of the outrun and the lower landing hill */
+/** the crowd and the flags, after Line's Venue.ts: people in the stands and along the lower landing hill */
 
 interface Fan {
 	at: Vector3;
@@ -42,24 +43,32 @@ export class Crowd {
 	constructor(hill: Hill, share: number) {
 		const rnd = mulberry32(77);
 		const counts = SPECTATOR_KINDS.map(() => 0);
+		const add = (at: Vector3, yaw: number) => {
+			const r = rnd();
+			const kind = r < 0.31 ? 0 : r < 0.62 ? 1 : r < 0.9 ? 2 : 3;
+			this.fans.push({
+				at, yaw: yaw + (rnd() - 0.5) * 0.4, phase: rnd() * 100, eager: 0.4 + rnd() * 0.6, kind, slot: counts[kind]!++, size: 0.94 + rnd() * 0.12,
+				jacket: new Color(JACKETS[Math.floor(rnd() * JACKETS.length)]!), delay: 0, cheer: 0, hop: 0, hopV: 0,
+			});
+		};
+		// towards the hill, up to the jumper
+		const facing = (x: number, side: number) => Math.atan2(-side, Math.max(12, x - hill.K.x + 30));
+		const way = wayRound(hill);
+		for (let s = 1; s < way.length - 1; s += 0.75)
+			for (let row = 0; row < way.rows(s); row++) {
+				// in loose groups, with gaps
+				if (rnd() > share * (0.36 + 0.3 * Math.sin(s * 0.31 + row * 0.5) * Math.sin(s * 0.083))) continue;
+				const p = way.seat(s + rnd() * 0.3, row);
+				add(new Vector3(p.side, p.y, -p.x), facing(p.x, p.side));
+			}
+		// and some beside the landing hill
 		for (const side of [-1, 1])
-			for (let x = hill.K.x - 12; x < hill.end + 6; x += 0.85) {
-				// gaps between groups on the slope; the stadium is full
-				const full = x > hill.L.x;
-				if (!full && Math.sin(x * 0.23 + side) > 0.35) continue;
-				for (let row = 0; row < (full ? 9 : 3); row++) {
-					if (rnd() > share * (full ? 0.86 : 0.7)) continue;
+			for (let x = hill.K.x - 12; x < hill.L.x + 10; x += 0.85) {
+				if (Math.sin(x * 0.23 + side) > 0.35) continue;
+				for (let row = 0; row < 3; row++) {
+					if (rnd() > share * 0.7) continue;
 					const at = side * (halfWidth(hill, x) + 3.4 + row * 1.15 + rnd() * 0.4);
-					const px = x + rnd() * 0.6;
-					const r = rnd();
-					const kind = r < 0.31 ? 0 : r < 0.62 ? 1 : r < 0.9 ? 2 : 3;
-					this.fans.push({
-						at: new Vector3(at, ground(hill, px, at), -px),
-						// towards the hill, up to the jumper
-						yaw: Math.atan2(-at, Math.max(12, px - hill.K.x + 30)) + (rnd() - 0.5) * 0.4,
-						phase: rnd() * 100, eager: 0.4 + rnd() * 0.6, kind, slot: counts[kind]!++, size: 0.94 + rnd() * 0.12,
-						jacket: new Color(JACKETS[Math.floor(rnd() * JACKETS.length)]!), delay: 0, cheer: 0, hop: 0, hopV: 0,
-					});
+					add(new Vector3(at, ground(hill, x, at), -x), facing(x, at));
 				}
 			}
 		this.flags(hill);
@@ -81,7 +90,7 @@ export class Crowd {
 
 	private flags(hill: Hill) {
 		const spots: [number, number][] = [];
-		for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.end; x += 14) spots.push([x, side * (halfWidth(hill, x) + 1.6)]);
+		for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.L.x + 10; x += 14) spots.push([x, side * (halfWidth(hill, x) + 1.6)]);
 		const flag = new PlaneGeometry(0.62, 2.1, 5, 8).translate(0.31, 2.2, 0);
 		const pole = new CylinderGeometry(0.025, 0.035, 3.4, 5).translate(0, 1.7, 0);
 		const cloth = patchAtmosphere(new MeshStandardMaterial({ roughness: 0.8, side: DoubleSide, flatShading: true }), (shader) => {

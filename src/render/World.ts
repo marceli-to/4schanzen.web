@@ -15,6 +15,7 @@ import { Crowd } from './Crowd';
 import { Forest } from './Forest';
 import { buildHill } from './HillView';
 import { buildLand } from './Land';
+import { buildSchattenberg } from './Schattenberg';
 import { buildVillage } from './Village';
 
 const SNOW: Weights = [1, 0, 0, 0];
@@ -50,7 +51,7 @@ export class World {
 		this.crowd = new Crowd(hill, phone ? 0.5 : 1);
 		const village = new Group();
 		void buildVillage(hill).then((g) => village.add(g));
-		scene.add(buildLand(hill), buildHill(hill), this.forest.group, this.crowd.group, village);
+		scene.add(buildLand(hill), buildHill(hill), buildSchattenberg(hill), this.forest.group, this.crowd.group, village);
 		this.particles = new Particles(scene);
 		this.particles.quality = phone ? 0.6 : 1;
 		this.particles.setAmbient(SNOW, 0, 0);

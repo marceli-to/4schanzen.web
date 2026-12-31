@@ -7,6 +7,7 @@ body { font: 500 16px/1.4 system-ui, sans-serif; color: #17202b; user-select: no
 .numbers { position: absolute; top: 24px; left: 24px; padding: 8px 16px; border-radius: 12px; background: #ffffffd9; font-variant-numeric: tabular-nums; }
 .numbers b { font-size: 36px; font-weight: 700; line-height: 1.1; }
 #hint { position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 96px); padding: 8px 16px; border-radius: 8px; background: #17202b; color: #fff; text-align: center; }
+#hint.now { background: #1c8a55; font-size: 24px; font-weight: 700; }
 #hint:empty { display: none; }
 #angle { position: absolute; right: 24px; padding: 12px 8px; border-radius: 12px; background: #ffffffd9; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 8px; font-size: 12px; }
 .bar { position: relative; width: 12px; height: 220px; border-radius: 6px; background: #17202b40; }

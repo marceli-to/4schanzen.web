@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, RGFormat } from 'three';
 import { createTerrainMaterial, terrainUniforms } from '../line/render/TerrainMaterial';
 import type { Hill } from '../world/Hill';
-import { forest, ground, halfWidth } from '../world/Land';
+import { forest, ground, halfWidth, SECOND } from '../world/Land';
 
 export const range = (a: number, b: number, step: number) => Array.from({ length: Math.ceil((b - a) / step) + 1 }, (_, i) => Math.min(b, a + i * step));
 
@@ -73,7 +73,10 @@ function groom(hill: Hill) {
 	for (let r = 0; r < rows; r++)
 		for (let c = 0; c < cols; c++) {
 			const x = x0 + r + 0.5;
-			const past = Math.max(Math.abs(side0 + c + 0.5) - halfWidth(hill, x), 0.5 - x, x - hill.end);
+			const side = side0 + c + 0.5;
+			const own = Math.max(Math.abs(side) - halfWidth(hill, x), 0.5 - x, x - hill.end);
+			const second = Math.max(Math.abs(side - SECOND.side) - SECOND.half, SECOND.x + 1 - x, x - hill.U.x);
+			const past = Math.min(own, second);
 			data[(r * cols + c) * 2] = DataUtils.toHalfFloat(u.uPisteHalf.value + past);
 			data[(r * cols + c) * 2 + 1] = DataUtils.toHalfFloat(1);
 		}

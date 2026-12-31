@@ -193,6 +193,29 @@ export class Jump {
 		if (this.y <= this.hill.height(this.x)) this.touchDown();
 	}
 
+	/** touches the snow within `t` s if the landing is pressed now */
+	landsWithin(t: number) {
+		return this.y + this.vy * t - (T.gravity * 0.4 * t * t) / 2 <= this.hill.height(this.x + this.vx * t);
+	}
+
+	/** s before the snow the landing must be pressed for a telemark, if it comes down about here */
+	private telemarkTime(distance: number) {
+		return T.telemark + Math.max(0, distance - this.hill.spec.hs) * T.pastHs;
+	}
+
+	/** time to press the landing: enough for a telemark, `reaction` s included */
+	landNow(reaction = 0.5) {
+		if (this.phase !== 'air' || this.landT >= 0 || this.airTime <= 0.5) return false;
+		const t = this.telemarkTime(this.hill.distanceAt(this.x + this.vx * 0.6)) + reaction;
+		return this.landsWithin(t);
+	}
+
+	/** which way to lean: 1 forward, −1 back, 0 it's good; looks a moment ahead */
+	get advice(): -1 | 0 | 1 {
+		const off = this.attack + this.attackRate * 0.25 - T.best;
+		return off > 6 ? 1 : off < -6 ? -1 : 0;
+	}
+
 	/** lift and drag areas (m²) at this attack angle */
 	areas() {
 		const off = (this.attack - T.best) / (this.attack > T.best ? T.stall - T.best : T.best - T.tip);
@@ -211,9 +234,9 @@ export class Jump {
 		this.y = hill.height(this.x);
 		this.distance = Math.round(hill.distanceAt(this.x) * 2) / 2;
 		this.wobble = this.wobbleSum / Math.max(0.1, this.airTime - 0.8);
-		const more = Math.max(0, this.distance - hill.spec.hs) * T.pastHs;
-		if (this.lost || this.landT < T.twoFeet + more) this.landing = 'fall';
-		else this.landing = this.landT >= T.telemark + more ? 'telemark' : 'two-feet';
+		const need = this.telemarkTime(this.distance);
+		if (this.lost || this.landT < need - T.telemark + T.twoFeet) this.landing = 'fall';
+		else this.landing = this.landT >= need ? 'telemark' : 'two-feet';
 		const s = hill.slope(this.x);
 		this.speed = Math.max(0, this.vx * Math.cos(s) - this.vy * Math.sin(s));
 		this.phase = 'slide';

@@ -11,10 +11,12 @@ import { Hud } from './ui/Hud';
 import { Hill, OBERSTDORF } from './world/Hill';
 
 const params = new URLSearchParams(location.search);
-/** ?auto: jumps by itself; ?side: seen from the side, to judge the poses; ?time=morning|noon|golden|overcast|night */
+/** ?auto: jumps by itself; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night */
 const AUTO = params.has('auto');
 const SIDE = params.has('side');
+const LOOK = params.get('look')?.split(',').map(Number);
 const PHONE = matchMedia('(pointer: coarse)').matches;
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BEST = `4schanzen.best.${OBERSTDORF.name}`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -67,10 +69,19 @@ function finish() {
 }
 
 function follow(dt: number) {
+	if (LOOK) {
+		camera.position.fromArray(LOOK);
+		camera.lookAt(look.fromArray(LOOK, 3));
+		return;
+	}
 	const air = jump.phase === 'air';
 	const down = jump.phase === 'slide' || jump.phase === 'done';
 	// behind the jumper: low on the inrun, higher in the air (the landing hill in view), aside on the snow
-	if (down) to.set(5, 3.2, 7.5);
+	const back = jump.phase === 'done';
+	// at the end it turns round: the jumper, and the hill they came down
+	const tall = camera.aspect < 0.8;
+	if (back) to.set(tall ? 0.6 : 3.4, tall ? 1.6 : 1.1, tall ? -9 : -7);
+	else if (down) to.set(tall ? 2 : 5, 3.2, 7.5);
 	else if (air) to.set(1.6, 2.6, 6.2);
 	else to.set(0.9, 1.9, 4.2);
 	if (SIDE) {
@@ -81,13 +92,15 @@ function follow(dt: number) {
 	const slope = air ? jump.descent * 0.55 : down ? hill.slope(jump.x) : hill.inrun(jump.toEdge).angle;
 	to.y += Math.tan(slope) * to.z;
 	to.add(pos);
-	const k = cut ? 1 : 1 - Math.exp(-(air ? 7 : 9) * dt);
+	const k = cut || (back && CALM) ? 1 : 1 - Math.exp(-(back ? 1.8 : air ? 7 : 9) * dt);
 	// it keeps up with the jumper; only its place around them is eased
 	eye.add(pos).sub(last);
 	eye.lerp(to, k);
 	last.copy(pos);
 	camera.position.copy(eye);
-	look.set(0, 1 - Math.tan(slope) * 7, -7).add(pos);
+	// on a tall screen the jumper stands over the result, not behind it
+	if (back) look.set(tall ? 0 : -1, tall ? 0.2 : 7, tall ? 0 : 30).add(pos);
+	else look.set(0, 1 - Math.tan(slope) * 7, -7).add(pos);
 	target.add(pos).sub(lastLook);
 	target.lerp(look, k);
 	lastLook.copy(pos);
