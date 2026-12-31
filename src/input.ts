@@ -7,6 +7,7 @@ export class Input {
 	private drag: { id: number; x: number; y: number; lean: number; steer: number } | null = null;
 	onGesture: () => void = () => {};
 	onMute: () => void = () => {};
+	onRestart: () => void = () => {};
 
 	constructor(el: HTMLElement) {
 		addEventListener('keydown', (e) => {
@@ -17,6 +18,11 @@ export class Input {
 			this.held.add(e.code);
 			if (e.code === 'Space' || e.code === 'Enter') this.pressed = true;
 			if (e.code === 'KeyM') this.onMute();
+			if (e.code === 'KeyR') {
+				// a press just before belongs to the old jump
+				this.pressed = false;
+				this.onRestart();
+			}
 		});
 		addEventListener('keyup', (e) => this.held.delete(e.code));
 		addEventListener('blur', () => this.held.clear());

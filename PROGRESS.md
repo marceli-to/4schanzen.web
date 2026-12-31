@@ -8,7 +8,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   `npm install`, `npm run dev`, then https://4schanzen.web.test (or http://localhost:5191). `npm test`, `npm run build`.
   - Herd proxies the domain to the dev server, so it only works while that runs. Once per Mac:
     `herd proxy 4schanzen.web http://127.0.0.1:5191 --secure`.
-  - Keys: Space (start, take-off, landing), arrows (↑ / ↓ lean, ← / → tilt against the side wind), M (mute). Touch: drag on the left half (all four ways), tap on the right.
+  - Keys: Space (start, take-off, landing), arrows (↑ / ↓ lean, ← / → tilt against the side wind), R (restart at any time), M (mute). Touch: drag on the left half (all four ways), tap on the right.
   - `?auto` jumps by itself, `?side` shows it from the side (to judge the poses), `?time=morning|noon|golden|overcast|night` changes the light.
   - `src/world/Hill.ts` the profile, `src/game/Jump.ts` the physics (every tuning value is in `T`), `src/player/Jumper.ts` the figure.
 - **The environment is in** (2026-12-31), as much of Line as fits: sky, clouds, light, snow, spruces, ski tracks, spray,

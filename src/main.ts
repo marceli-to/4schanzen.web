@@ -45,6 +45,7 @@ const hud = new Hud();
 const wind = new WindSound();
 input.onGesture = () => wind.start();
 input.onMute = () => (wind.muted = !wind.muted);
+input.onRestart = () => restart();
 
 const newJump = () => new Jump(hill, Math.random, new Wind(Math.random, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 }));
 let jumps = Number(localStorage.getItem(JUMPS)) || 0;

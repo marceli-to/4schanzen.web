@@ -105,7 +105,7 @@ export class Hud {
 			</dl>
 			<p>${marks}</p>
 			<dl class="total"><dt>Punkte</dt><dd>${num(score.total)}</dd></dl>
-			<p>${best ? `Bestweite ${num(best)} m. ` : ''}${this.touch ? 'Rechts tippen' : 'Leertaste'}: nochmals</p>`;
+			<p>${best ? `Bestweite ${num(best)} m. ` : ''}${this.touch ? 'Rechts tippen: nochmals' : 'Leertaste: nochmals (R: jederzeit)'}</p>`;
 	}
 }
 
