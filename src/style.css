@@ -4,7 +4,6 @@
 
 :root {
 	--shade: 16 18 32;
-	--deep: #23263a;
 	--good: #35c98a;
 	--edge: 20px;
 	/* white type straight on the scene: a tight edge and a soft halo */
@@ -64,25 +63,30 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 .gauge.good .zone { opacity: 1; }
 .gauge.good .marker { filter: drop-shadow(0 0 3px #8dffca); }
 
-#result { position: absolute; left: var(--edge); bottom: var(--edge); width: min(372px, calc(100vw - 2 * var(--edge))); padding: 20px; font-variant-numeric: tabular-nums; }
-#result header, #result footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#result h1 { font-size: 64px; font-weight: 500; line-height: 0.9; }
-.landing { padding: 4px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.14); font-size: 14px; font-weight: 500; }
-.landing.telemark { background: #177a4b; }
-.landing.fall { background: #b3321f; }
-#result dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin-top: 16px; }
-#result dt { color: rgb(255 255 255 / 0.8); }
-#result dd { margin: 0; text-align: right; font-weight: 500; }
-#result ul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; padding: 0; list-style: none; }
-#result li { padding: 5px 0; border-radius: 8px; background: rgb(255 255 255 / 0.14); font-size: 14px; font-weight: 500; text-align: center; }
-#result li:has(s) { background: rgb(255 255 255 / 0.05); color: rgb(255 255 255 / 0.65); }
-#result footer { margin-top: 16px; }
-#result footer .big { font-size: 40px; line-height: 0.9; }
-#result button { pointer-events: auto; cursor: pointer; padding: 9px 16px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.88); color: var(--deep); font: 500 15px/1.4 Inter, system-ui, sans-serif; white-space: nowrap; touch-action: manipulation; }
-#result button:hover { background: #fff; }
+#result { position: absolute; left: var(--edge); bottom: var(--edge); width: min(340px, calc(100vw - 2 * var(--edge))); padding: 24px; font-variant-numeric: tabular-nums; }
+#result h1 { font-size: 72px; font-weight: 500; line-height: 0.9; }
+#result dt, .best { color: rgb(255 255 255 / 0.8); }
+#result dd { margin: 0; font-weight: 500; }
+#result .good { color: #7cf0bd; }
+#result .bad { color: #ffab9c; }
+.best { margin-top: 10px; font-size: 14px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+.facts dt { font-size: 13px; }
+.sum { margin-top: 20px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 0.18); }
+.sum div { display: flex; align-items: baseline; gap: 12px; padding: 3px 0; }
+#result .sum dd:last-child { margin-left: auto; min-width: 44px; text-align: right; }
+.marks { display: flex; gap: 7px; font-size: 12px; color: rgb(255 255 255 / 0.8); }
+#result .marks { font-weight: 400; }
+.marks s { opacity: 0.75; }
+#result .total { margin-top: 8px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 0.18); }
+#result .total dt { color: #fff; font-weight: 500; }
+.total dd { font: 600 32px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+#result .total dd { font-weight: 600; }
+#result button { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 8px; width: max-content; min-height: 36px; margin: 18px auto 0; padding: 0 16px; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 999px; background: none; color: #fff; font: 500 14px/1.4 Inter, system-ui, sans-serif; touch-action: manipulation; transition: background-color 0.2s; }
+#result button:has(kbd) { padding-right: 7px; }
+#result button:hover { background: rgb(255 255 255 / 0.14); }
 #result button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-#result button kbd { margin-left: 4px; padding: 0; border: 0; background: none; font-size: 12px; opacity: 0.75; }
-.notes { margin-top: 12px; font-size: 13px; color: rgb(255 255 255 / 0.8); }
+#result button kbd { font-size: 12px; }
 
 @media (max-width: 700px) {
 	:root { --edge: 16px; }
@@ -93,12 +97,14 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 	#hint { font-size: 14px; }
 	#hint.now { font-size: 19px; }
 	#result { bottom: max(var(--edge), env(safe-area-inset-bottom)); padding: 16px; }
-	#result h1 { font-size: 48px; }
-	#result dl { margin-top: 12px; gap: 2px 16px; font-size: 14px; }
-	#result footer { margin-top: 12px; }
-	#result footer .big { font-size: 34px; }
-	#result button { min-height: 44px; }
-	.notes { margin-top: 8px; }
+	#result h1 { font-size: 52px; }
+	.best { margin-top: 6px; }
+	.facts { margin-top: 12px; }
+	.sum { margin-top: 12px; padding-top: 8px; font-size: 14px; }
+	.sum div { padding: 2px 0; }
+	#result .total { margin-top: 5px; padding-top: 7px; }
+	.total dd { font-size: 28px; }
+	#result button { min-height: 44px; margin-top: 12px; padding: 0 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
 	#hint.now { animation: none; }

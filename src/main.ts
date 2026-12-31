@@ -82,11 +82,12 @@ function restart() {
 function finish() {
 	shown = true;
 	if (!AUTO) localStorage.setItem(JUMPS, String(++jumps));
-	if (!AUTO && jump.landing !== 'fall' && jump.distance > best) {
+	const record = !AUTO && jump.landing !== 'fall' && jump.distance > best;
+	if (record) {
 		best = jump.distance;
 		localStorage.setItem(BEST, String(best));
 	}
-	hud.result(jump, scoreJump(jump), best);
+	hud.result(jump, scoreJump(jump), best, record);
 }
 
 function follow(dt: number) {
@@ -124,7 +125,7 @@ function follow(dt: number) {
 	last.copy(pos);
 	camera.position.copy(eye);
 	// on a tall screen the jumper stands (or, fallen, lies) over the result, not behind it
-	if (back) look.set(tall ? 0 : -1, tall ? (jump.landing === 'fall' ? -0.9 : 0.2) : 7, tall ? 0 : 30).add(pos);
+	if (back) look.set(tall ? 0 : -1, tall ? (jump.landing === 'fall' ? -0.9 : -0.15) : 7, tall ? 0 : 30).add(pos);
 	else look.set(0, 1 - Math.tan(slope) * 7 - RISE.look * below, -7).add(pos);
 	target.add(pos).sub(lastLook);
 	target.lerp(look, k);

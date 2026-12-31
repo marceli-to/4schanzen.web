@@ -12,7 +12,7 @@ const at = (deg: number) => Math.min(100, Math.max(0, ((deg - SHOW[0]) / (SHOW[1
 const TILT = 40;
 const across = (deg: number) => Math.min(100, Math.max(0, 50 + (deg / TILT) * 50));
 
-const LANDINGS = { telemark: 'Telemark', 'two-feet': 'Beidbeinig', fall: 'Sturz' };
+const LANDINGS = { telemark: 'Telemark', 'two-feet': 'beidbeinig', fall: 'Sturz' };
 /** ° round the best angle that count as good */
 const GOOD = 6;
 /** both gauges lie on one circle round the jumper; its radius in #ring's units */
@@ -120,25 +120,28 @@ export class Hud {
 		style.setProperty('--r', `${r.toFixed(1)}px`);
 	}
 
-	result(j: Jump | null, score?: Score, best = 0) {
+	/** the distance, how the jump went, the points as a sum; best: m, 0 if there's none; record: this jump is it */
+	result(j: Jump | null, score?: Score, best = 0, record = false) {
 		const el = $('result');
 		el.hidden = !j;
 		if (!j || !score) return;
 		const sorted = [...score.marks].sort((a, b) => a - b);
 		const out = [score.marks.indexOf(sorted[0]!), score.marks.lastIndexOf(sorted[4]!)];
-		const marks = score.marks.map((m, i) => `<li>${out.includes(i) ? `<s>${num(m)}</s>` : num(m)}</li>`).join('');
-		const notes = [best ? `Bestweite ${num(best)} m` : '', this.touch ? '' : 'R: jederzeit neu starten'].filter(Boolean).join(' · ');
+		const marks = score.marks.map((m, i) => (out.includes(i) ? `<s>${num(m)}</s>` : `<span>${num(m)}</span>`)).join(' ');
+		const pop = popText(j);
 		el.innerHTML = `
-			<header><h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1><p class="landing ${j.landing}">${LANDINGS[j.landing!]}</p></header>
-			<dl>
-				<dt>Absprung</dt><dd>${popText(j)}</dd>
-				<dt>Weite</dt><dd>${num(score.distancePoints)}</dd>
-				<dt>Haltung</dt><dd>${num(score.stylePoints)}</dd>
+			<h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1>
+			${best ? `<p class="best${record ? ' good' : ''}">${record ? 'Neue Bestweite' : `Bestweite ${num(best)} m`}</p>` : ''}
+			<dl class="facts">
+				<div><dt>Absprung</dt><dd class="${pop === 'perfekt' ? 'good' : ''}">${pop}</dd></div>
+				<div><dt>Landung</dt><dd class="${j.landing === 'telemark' ? 'good' : j.landing === 'fall' ? 'bad' : ''}">${LANDINGS[j.landing!]}</dd></div>
 			</dl>
-			<ul aria-label="Haltungsnoten">${marks}</ul>
-			<footer><p class="big"><b>${num(score.total)}</b> <span>Punkte</span></p>
-			<button type="button">Nochmals${this.touch ? '' : ' <kbd>Leertaste</kbd>'}</button></footer>
-			${notes ? `<p class="notes">${notes}</p>` : ''}`;
+			<dl class="sum">
+				<div><dt>Weite</dt><dd>${num(score.distancePoints)}</dd></div>
+				<div><dt>Haltung</dt><dd class="marks">${marks}</dd><dd>${num(score.stylePoints)}</dd></div>
+				<div class="total"><dt>Punkte</dt><dd>${num(score.total)}</dd></div>
+			</dl>
+			<button type="button">Nochmals${this.touch ? '' : ' <kbd>Leertaste</kbd>'}</button>`;
 	}
 }
 
