@@ -82,17 +82,57 @@ describe('the jumper', () => {
 		expect(Math.abs(seat - BAR.up)).toBeLessThan(0.02);
 	});
 
-	test('lies on the snow after a fall, and gets back on the skis', () => {
-		const j = new Jump(hill);
-		j.phase = 'slide';
-		j.landing = 'fall';
-		jumper.update(DT, j, new Vector3(), 0);
-		expect(Math.abs(lowest(() => true))).toBeLessThan(0.02);
-		// where JUMPER.md says the left ski's toe piece lands; the jumper looks to −Z
-		const toe = jumper.root.getObjectByName('toe')!.getWorldPosition(new Vector3());
-		expect(toe.distanceTo(new Vector3(-0.3251, 0.8051 + 0.028, 0.0305))).toBeLessThan(0.002);
-		jumper.reset();
-		jumper.update(DT, new Jump(hill), new Vector3(), 0);
-		expect(Math.max(...jumper.gaps())).toBeLessThan(0.001);
-	});
+	for (const kind of ['forward', 'late'] as const)
+		test(`a fall (${kind}): tumbles over the snow, loses the skis and comes to rest`, () => {
+			for (const popOff of [0, 0.2]) {
+				const j = new Jump(hill, () => 0.3);
+				jumper.reset();
+				const pos = new Vector3();
+				const step = () => {
+					j.step(autopilot(j, { land: 0, popOff, tip: kind === 'forward' }), DT);
+					jumper.update(DT, j, pos.set(0, j.y, -j.x), j.phase === 'air' ? j.descent : j.phase === 'slide' || j.phase === 'done' ? hill.slope(j.x) : hill.inrun(j.toEdge).angle);
+				};
+				const over = (v: Vector3) => v.y - hill.height(-v.z);
+				const hips = new Vector3();
+				const was = new Vector3();
+				let high = 0;
+				while (j.phase !== 'done') {
+					const before = j.landing;
+					jumper.center(was);
+					step();
+					jumper.center(hips);
+					if (j.landing !== 'fall') continue;
+					// no jump in the picture, not even at the touchdown
+					expect(hips.distanceTo(was), `${j.slideT} ${before}`).toBeLessThan(0.42);
+					high = Math.max(high, over(hips));
+					expect(over(hips)).toBeGreaterThan(0);
+				}
+				expect(j.fallKind).toBe(kind);
+				expect(j.slideT).toBeCloseTo(j.fallLasts, 1);
+				expect(high).toBeGreaterThan(0.7);
+				// two seconds more: all of it lies still on the snow
+				for (let i = 0; i < 240; i++) step();
+				expect(over(jumper.center(hips))).toBeLessThan(0.45);
+				let low = Infinity;
+				jumper.root.updateMatrixWorld(true);
+				jumper.root.traverse((o) => {
+					const skin = o as SkinnedMesh;
+					if (!skin.isSkinnedMesh) return;
+					for (let i = 0; i < skin.geometry.getAttribute('position').count; i++) low = Math.min(low, over(skin.getVertexPosition(i, was).applyMatrix4(skin.matrixWorld)));
+				});
+				expect(Math.abs(low)).toBeLessThan(0.05);
+				const skis = jumper.loose();
+				expect(skis).toHaveLength(2);
+				for (const { ski, still } of skis) {
+					const at = ski.getWorldPosition(new Vector3());
+					console.log(kind, popOff, 'body', j.x.toFixed(0), 'ski', at.x.toFixed(1), (-at.z).toFixed(0), over(at).toFixed(2), still, 'end', hill.end.toFixed(0), j.fallLasts.toFixed(1));
+					expect(Math.abs(over(at))).toBeLessThan(0.12);
+					expect(still).toBe(true);
+					expect(-at.z).toBeLessThan(hill.end);
+				}
+				jumper.reset();
+				jumper.update(DT, new Jump(hill), new Vector3(), 0);
+				expect(Math.max(...jumper.gaps())).toBeLessThan(0.001);
+			}
+		});
 });

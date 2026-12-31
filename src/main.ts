@@ -11,8 +11,9 @@ import { Hud } from './ui/Hud';
 import { Hill, OBERSTDORF } from './world/Hill';
 
 const params = new URLSearchParams(location.search);
-/** ?auto: jumps by itself; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night */
-const AUTO = params.has('auto');
+/** ?auto: jumps by itself; ?fall=forward|late: and falls; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night */
+const FALL = params.get('fall');
+const AUTO = params.has('auto') || !!FALL;
 const SIDE = params.has('side');
 const LOOK = params.get('look')?.split(',').map(Number);
 const PHONE = matchMedia('(pointer: coarse)').matches;
@@ -98,8 +99,8 @@ function follow(dt: number) {
 	eye.lerp(to, k);
 	last.copy(pos);
 	camera.position.copy(eye);
-	// on a tall screen the jumper stands over the result, not behind it
-	if (back) look.set(tall ? 0 : -1, tall ? 0.2 : 7, tall ? 0 : 30).add(pos);
+	// on a tall screen the jumper stands (or, fallen, lies) over the result, not behind it
+	if (back) look.set(tall ? 0 : -1, tall ? (jump.landing === 'fall' ? -0.9 : 0.2) : 7, tall ? 0 : 30).add(pos);
 	else look.set(0, 1 - Math.tan(slope) * 7, -7).add(pos);
 	target.add(pos).sub(lastLook);
 	target.lerp(look, k);
@@ -139,7 +140,7 @@ function frame(now: number) {
 	if (!steps && keys.action) input.again();
 	for (let i = 0; i < steps; i++) {
 		prev.set(0, jump.y, -jump.x);
-		jump.step(AUTO ? autopilot(jump) : keys, DT);
+		jump.step(AUTO ? autopilot(jump, FALL ? { land: 0, tip: FALL === 'forward' } : {}) : keys, DT);
 		keys.action = false;
 	}
 	if (jump.phase === 'done' && !shown) finish();

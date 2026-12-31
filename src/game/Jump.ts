@@ -45,6 +45,8 @@ export const T = {
 
 export type Phase = 'bar' | 'inrun' | 'air' | 'slide' | 'done';
 export type Landing = 'telemark' | 'two-feet' | 'fall';
+/** tipped over in the air, or the landing pressed too late or not at all */
+export type FallKind = 'forward' | 'late';
 
 export interface JumpInput {
 	/** −1 lean back … 1 lean forward */
@@ -81,6 +83,9 @@ export class Jump {
 	/** s since the landing was pressed; −1: not yet */
 	landT = -1;
 	landing: Landing | null = null;
+	fallKind: FallKind | null = null;
+	/** s from the touchdown until a fall comes to rest */
+	fallLasts = 0;
 	distance = 0;
 	/** s since the touchdown */
 	slideT = 0;
@@ -241,14 +246,34 @@ export class Jump {
 		const s = hill.slope(this.x);
 		this.speed = Math.max(0, this.vx * Math.cos(s) - this.vy * Math.sin(s));
 		this.phase = 'slide';
+		if (this.landing !== 'fall') return;
+		this.fallKind = this.lost ? 'forward' : 'late';
+		this.fallLasts = this.untilRest();
+	}
+
+	/** m/s², sliding at x */
+	private slideAcc(x: number, speed: number) {
+		const flat = x > this.hill.U.x + 10;
+		const grip = flat ? T.brake : this.landing === 'fall' ? 5.5 : 0.4;
+		return T.gravity * Math.sin(this.hill.slope(x)) - grip - 0.004 * speed ** 2;
+	}
+
+	/** the slide ahead, gone through: s until it's over */
+	private untilRest() {
+		let { x, speed } = this;
+		let t = 0;
+		while (speed > 0 && x <= this.hill.end) {
+			speed += this.slideAcc(x, speed) * DT;
+			x += Math.cos(this.hill.slope(x)) * speed * DT;
+			t += DT;
+		}
+		return t;
 	}
 
 	private stepSlide(dt: number) {
 		this.slideT += dt;
 		const s = this.hill.slope(this.x);
-		const flat = this.x > this.hill.U.x + 10;
-		const grip = flat ? T.brake : this.landing === 'fall' ? 5.5 : 0.4;
-		this.speed += (T.gravity * Math.sin(s) - grip - 0.004 * this.speed ** 2) * dt;
+		this.speed += this.slideAcc(this.x, this.speed) * dt;
 		if (this.speed <= 0 || this.x > this.hill.end) {
 			this.speed = 0;
 			this.vx = this.vy = 0;

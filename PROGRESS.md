@@ -22,9 +22,12 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **Help in the air** (2026-12-31): the needle goes the way of the key, the hint says which way to lean and when to land, all of it
   right by the jumper. At the end the camera
   turns round to the hill.
+- **The fall is a tumble in code** (2026-12-31): `src/player/Tumble.ts`, every number in `F`. Two kinds (`Jump.fallKind`): tipped over in the air
+  = somersaults, landed too late = the legs give way, then rolls. The skis come off, bounce and slide on their own (`LooseSki`).
+  Ends in the generator's `jump_fall`, with the legs laid down (`legsDown`), because it holds them up for skis that are now gone.
+  `?fall=forward` and `?fall=late` show it, with `&side` from the side. Distance, marks and the slide's length are unchanged.
 - **The generator's jumper is in the game** (2026-12-31), with its own skis. `src/player/Jumper.ts` blends the model's held key poses itself
   (no AnimationMixer), moves the hips so the boots' toes stay put, and seats each ski under its boot. The skis follow the attack angle.
-  - The fall is a cut, not a blend, with the skis placed by JUMPER.md's table (`FALLEN`).
   - The start bar (`BAR` in `src/render/Inrun.ts`) is placed to the `jump_sit` pose.
   - `tests/jumper.test.ts` runs the real model through whole jumps: boots on the skis, seat on the bar.
   - Files as delivered, with JUMPER.md: `resources/models/`. The game loads the copies in `public/models/`.
@@ -32,9 +35,11 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 ## Next
 
 1. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
-2. Check it on a phone (touch, frame rate).
-3. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
-4. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
+2. The fall, part 4, once the movement is approved: snow at every bounce, a thud, a camera shake (not with reduced motion), an uneven track.
+   Perhaps the jumper sits up at the end (needs a pose from the generator).
+3. Check it on a phone (touch, frame rate).
+4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
+5. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
    landing; flight to telemark is hidden by letting the skis hang on the boots). Recolouring 63 / 35 not tried.
 
 ## Decisions

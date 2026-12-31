@@ -1,10 +1,15 @@
-import { type AnimationClip, type Bone, Group, MathUtils, Matrix4, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
+import { type AnimationClip, type Bone, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Jump } from '../game/Jump';
 import { patchAtmosphere } from '../line/render/Atmosphere';
+import { halfWidth } from '../world/Land';
+import { F, LooseSki, Tumble } from './Tumble';
 
 const RAD = Math.PI / 180;
+const X = new Vector3(1, 0, 0);
 const v1 = new Vector3();
+const v2 = new Vector3();
+const q1 = new Quaternion();
 
 /** light round the figure's edge, and a soft fill so it reads against bright snow (Line's Rider.ts, RigModel.ts) */
 const RIM_GLSL = /* glsl */ `
@@ -27,11 +32,20 @@ const CLIPS = ['sit', 'inrun', 'takeoff', 'flight', 'flight_open', 'telemark', '
 const TOE = new Vector3(0.152, 0, 0.204);
 /** ° the line from the ankles to the head is above the skis, in `flight` and `flight_open` */
 const LEAN = [26, 52] as const;
-/** where the skis lie in `fall`: the ski model's position and rotation (JUMPER.md) */
-const FALLEN = [
-	[new Vector3(0.4472, 0.9132, -0.086), new Quaternion(-0.8788, -0.1815, 0.3124, 0.3118)],
-	[new Vector3(-0.4135, 1.0721, -0.044), new Quaternion(-0.4764, -0.433, 0.7475, 0.1639)],
+/** what flails in a fall: how far (rad), how fast (rad/s) */
+const FLAIL = [
+	['upperarml', 1, 8.3],
+	['upperarmr', 1, 9.4],
+	['lowerarml', 0.5, 11],
+	['lowerarmr', 0.5, 10.1],
+	['upperlegl', 0.45, 7.1],
+	['upperlegr', 0.45, 8],
+	['lowerlegl', 0.35, 9.2],
+	['lowerlegr', 0.35, 7.7],
+	['head', 0.25, 6.3],
 ] as const;
+/** m the fallen body sinks into the snow */
+const SINK = 0.02;
 /** m the skis' base is over the snow */
 const CLEAR = 0.015;
 /** m the skis' toe pieces are over the snow: the poses' origin */
@@ -44,10 +58,13 @@ const BINDING = 0.028 + CLEAR;
 export class Jumper {
 	readonly root = new Group();
 	private readonly stand = new Group();
-	private readonly feet: { foot: Bone; toe: Vector3; at: Vector3; ski: Group; fallen: Matrix4; out: 1 | -1 }[];
+	private readonly feet: { foot: Bone; toe: Vector3; at: Vector3; ski: Group; loose: LooseSki | null; out: 1 | -1 }[];
 	private readonly hips: Object3D;
-	/** the hips' place in `fall` */
-	private readonly lying: Vector3;
+	private readonly flails: { bone: Object3D; far: number; fast: number }[];
+	private readonly skins: SkinnedMesh[] = [];
+	private tumble: Tumble | null = null;
+	/** the hips' place against the jump's point as the fall begins */
+	private readonly thrown = new Vector3();
 	private readonly keys = {} as Record<(typeof CLIPS)[number], Key>;
 	private readonly pose: Key;
 	private readonly between: Key;
@@ -61,19 +78,22 @@ export class Jumper {
 		return new Jumper(figure.scene, figure.animations, ski.scene);
 	}
 
-	constructor(char: Object3D, clips: AnimationClip[], ski: Object3D) {
+	constructor(
+		char: Object3D,
+		clips: AnimationClip[],
+		ski: Object3D,
+		private readonly random: () => number = Math.random,
+	) {
 		char.updateMatrixWorld(true);
 		this.hips = char.getObjectByName('hips')!;
-		this.feet = ([['l', 1], ['r', -1]] as const).map(([side, out], i) => {
+		this.feet = ([['l', 1], ['r', -1]] as const).map(([side, out]) => {
 			const foot = char.getObjectByName(`foot${side}`) as Bone;
 			const model = ski.clone();
 			model.rotation.y = -Math.PI / 2;
 			model.updateMatrixWorld(true);
 			model.position.sub(model.getObjectByName('toe')!.getWorldPosition(new Vector3()));
-			model.updateMatrix();
-			const fallen = new Matrix4().compose(...FALLEN[i]!, new Vector3(1, 1, 1)).multiply(model.matrix.clone().invert());
 			const holder = new Group().add(model);
-			return { foot, toe: foot.worldToLocal(TOE.clone().setX(TOE.x * out)), at: new Vector3(), ski: holder, fallen, out };
+			return { foot, toe: foot.worldToLocal(TOE.clone().setX(TOE.x * out)), at: new Vector3(), ski: holder, loose: null, out };
 		});
 		const clip = (name: string) => clips.find((c) => c.name === `jump_${name}`)!;
 		for (const name of CLIPS) {
@@ -84,7 +104,7 @@ export class Jumper {
 			}
 			this.keys[name] = { turns, v: name.startsWith('flight') ? 15 * RAD : 0 };
 		}
-		this.lying = new Vector3().fromArray(clip('fall').tracks.find((t) => t.name === 'hips.position')!.values);
+		this.flails = FLAIL.map(([name, far, fast]) => ({ bone: char.getObjectByName(name)!, far, fast }));
 		this.pose = copy(this.keys.sit);
 		this.between = copy(this.keys.flight);
 
@@ -94,6 +114,7 @@ export class Jumper {
 		this.root.add(this.stand);
 		this.root.traverse((o) => {
 			const mesh = o as Mesh;
+			if ((o as SkinnedMesh).isSkinnedMesh) this.skins.push(o as SkinnedMesh);
 			if (!mesh.isMesh) return;
 			mesh.castShadow = mesh.receiveShadow = true;
 			patchAtmosphere(mesh.material as MeshStandardMaterial, (shader) => {
@@ -101,33 +122,132 @@ export class Jumper {
 			}, 'jumper');
 			mesh.frustumCulled = false;
 		});
+		this.legsDown();
+	}
+
+	/** the delivered `fall` holds its legs up for the skis on them: without skis they lie on the snow */
+	private legsDown() {
+		const { turns } = this.keys.fall;
+		for (const [bone, q] of turns) bone.quaternion.copy(q);
+		this.root.updateMatrixWorld(true);
+		const floor = this.lowest(new Vector3(0, 1, 0)) + 0.1;
+		for (const { foot } of this.feet) {
+			const thigh = foot.parent!.parent!;
+			const from = thigh.getWorldPosition(new Vector3());
+			const leg = foot.getWorldPosition(new Vector3()).sub(from);
+			const long = leg.length();
+			const angle = Math.asin(MathUtils.clamp(leg.y / long, -1, 1)) - Math.asin(MathUtils.clamp((floor - from.y) / long, -1, 1));
+			const axis = new Vector3(leg.z, 0, -leg.x).normalize();
+			const parent = thigh.parent!.getWorldQuaternion(new Quaternion());
+			const down = new Quaternion().setFromAxisAngle(axis, angle);
+			turns.get(thigh)!.premultiply(parent.clone().invert().multiply(down).multiply(parent));
+		}
 	}
 
 	reset() {
 		blend(this.pose, this.keys.sit, 1);
 		this.tilt = 0;
+		this.tumble = null;
+		for (const f of this.feet) {
+			f.loose = null;
+			this.stand.add(f.ski);
+		}
 	}
 
 	/** `slope`: rad, downhill, of what's under the skis (in the air: of the flight) */
 	update(dt: number, j: Jump, pos: Vector3, slope: number) {
-		const fall = j.landing === 'fall';
+		if (j.landing === 'fall') return this.fall(dt, j, pos, slope);
 		const [to, rate, tilt] = this.target(j);
-		// the fall is a cut: the skis turn over on the way
-		blend(this.pose, to, fall ? 1 : 1 - Math.exp(-rate * dt));
+		blend(this.pose, to, 1 - Math.exp(-rate * dt));
 		// on the snow the skis are flat at once
 		this.tilt += (tilt - this.tilt) * (1 - Math.exp(-(j.phase === 'air' ? rate : 25) * dt));
 		for (const [bone, q] of this.pose.turns) bone.quaternion.copy(q);
 		this.root.position.copy(pos);
 		const a = slope + this.tilt;
-		this.stand.rotation.x = a;
-		this.stand.position.set(0, Math.cos(a), -Math.sin(a)).multiplyScalar(fall ? BINDING - CLEAR : BINDING);
-		if (fall) {
-			this.hips.position.copy(this.lying);
-			for (const f of this.feet) f.fallen.decompose(f.ski.position, f.ski.quaternion, f.ski.scale);
-			return;
-		}
+		this.stand.rotation.set(a, Math.PI, 0);
+		this.stand.position.set(0, Math.cos(a), -Math.sin(a)).multiplyScalar(BINDING);
 		this.root.updateMatrixWorld(true);
 		this.step(j.phase === 'air');
+	}
+
+	/** a fall (Tumble.ts): the body turns about its hips and lies on its lowest point, or hops; the skis come off */
+	private fall(dt: number, j: Jump, pos: Vector3, slope: number) {
+		const kind = j.fallKind ?? 'late';
+		if (!this.tumble) {
+			this.root.updateMatrixWorld(true);
+			this.hips.getWorldPosition(this.thrown).sub(this.root.position);
+			this.tumble = new Tumble(kind, j.fallLasts, j.speed, this.stand.rotation.x - slope, this.random);
+		}
+		const { tumble, keys: k } = this;
+		const t = j.slideT;
+		tumble.at(t);
+		// head over heels: folded, thrown open once a turn; rolling: lying, after the legs gave way
+		let to = k.fall;
+		if (kind === 'forward' && tumble.u < 0.72) to = blend(blend(this.between, k.land, 1), k.cheer, 0.35 - 0.35 * Math.cos(tumble.roll));
+		else if (kind === 'late' && t < 0.2) to = k.land;
+		blend(this.pose, to, 1 - Math.exp(-(t < 0.2 ? 14 : 8) * dt));
+		for (const [bone, q] of this.pose.turns) bone.quaternion.copy(q);
+		this.flails.forEach(({ bone, far, fast }, i) => {
+			const a = far * tumble.flail;
+			v1.set(Math.sin(t * fast + i * 2.1), 0.4 * Math.sin(t * fast * 0.7 + i), Math.sin(t * fast * 0.83 + i * 1.3)).multiplyScalar(a);
+			const angle = v1.length();
+			if (angle > 1e-4) bone.quaternion.multiply(q1.setFromAxisAngle(v1.divideScalar(angle), angle));
+		});
+
+		// the jump goes to −Z
+		this.root.position.copy(pos);
+		this.stand.position.set(0, 0, 0);
+		this.stand.quaternion.setFromAxisAngle(v1.set(0, 1, 0), Math.PI).multiply(q1.setFromAxisAngle(X, slope)).multiply(tumble.turn);
+		this.root.updateMatrixWorld(true);
+		const up = v2.set(0, Math.cos(slope), -Math.sin(slope));
+		const lift = tumble.hop - SINK * tumble.u - (this.lowest(up) - pos.dot(up));
+		// the hips come over the jump's point
+		const { position } = this.stand;
+		const hips = this.hips.getWorldPosition(position).sub(pos).dot(up);
+		position.negate().addScaledVector(this.thrown, Math.exp(-5 * t));
+		// tipped over, it comes down with the head in the snow: out of it quickly, not at once
+		const rise = lift + (this.thrown.dot(up) - hips - lift) * Math.exp(-20 * t);
+		position.addScaledVector(up, rise - position.dot(up));
+		this.root.updateMatrixWorld(true);
+
+		for (const f of this.feet) {
+			if (!f.loose) {
+				this.stand.worldToLocal(this.toe(f, f.at));
+				f.ski.position.copy(f.at);
+				f.ski.rotation.set(0, f.out * this.pose.v, 0);
+				if (t < F.off[kind][f.out === tumble.side ? 0 : 1]!) continue;
+				f.loose = this.release(f, j, slope);
+			}
+			// a loose ski is simulated in the world, and hangs in the root, which moves but doesn't turn
+			f.loose.update(dt);
+			f.ski.position.sub(pos);
+		}
+	}
+
+	/** a ski comes off its boot: with the jumper's speed, thrown up and to its side */
+	private release(f: Jumper['feet'][0], j: Jump, slope: number) {
+		const { random } = this;
+		f.ski.updateWorldMatrix(true, false);
+		f.ski.matrixWorld.decompose(f.ski.position, f.ski.quaternion, f.ski.scale);
+		this.root.add(f.ski);
+		const first = f.out === this.tumble!.side;
+		const speed = j.speed * (first ? 0.8 : 0.95);
+		const up = (first ? 5 : 3.2) + random() * 1.5;
+		// the jumper looks to −Z: their left is −X
+		const v = new Vector3(-f.out * (1.8 + random() * 1.6), up * Math.cos(slope) - speed * Math.sin(slope), -up * Math.sin(slope) - speed * Math.cos(slope));
+		const spin = new Vector3((first ? 7 : -5) - random() * 2, f.out * (2 + random() * 3), (random() - 0.5) * 3);
+		// the first stays on the hill, the second slides on
+		return new LooseSki(f.ski, j.hill, v, spin, first ? 1.1 : 0.62, (x) => halfWidth(j.hill, x));
+	}
+
+	/** how far the figure's lowest point is along `up`: every so many corners will do */
+	private lowest(up: Vector3) {
+		let low = Infinity;
+		for (const skin of this.skins) {
+			const n = skin.geometry.getAttribute('position').count;
+			for (let i = 0; i < n; i += 19) low = Math.min(low, skin.getVertexPosition(i, v1).applyMatrix4(skin.matrixWorld).dot(up));
+		}
+		return low;
 	}
 
 	/** the pose to go to, how fast (1/s), and the skis' tips down against the way they go (rad) */
@@ -143,7 +263,6 @@ export class Jumper {
 			// the body shows the attack angle, 10° steeper so it reads from behind; the skis follow from the pose
 			return [this.between, 9, (MathUtils.lerp(...LEAN, open) - j.attack - 10) * RAD];
 		}
-		if (j.landing === 'fall') return [k.fall, 7, 0];
 		if (j.phase === 'done') return [k.cheer, 4, 0];
 		if (j.slideT < 1.3) return [j.landing === 'telemark' ? k.telemark : k.land, 14, 0];
 		return [k.ride, 4, 0];
@@ -173,6 +292,11 @@ export class Jumper {
 	gaps() {
 		this.root.updateMatrixWorld(true);
 		return this.feet.map((f) => this.toe(f, new Vector3()).distanceTo(f.ski.getWorldPosition(new Vector3())));
+	}
+
+	/** the skis that came off */
+	loose() {
+		return this.feet.flatMap((f) => f.loose ?? []);
 	}
 
 	/** where the camera looks */
