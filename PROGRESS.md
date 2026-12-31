@@ -58,6 +58,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
     along, so turning back works at once; small and stray pushes do nothing. The button says what it does (Los, Absprung, Landen); a tap anywhere
     on the right half counts too. Hints are above the jumper, clear of the thumbs; in the first jumps an arrow at the stick shows the way.
   - Checked at 1280 and 360 px in headless Chrome, not on a real phone.
+- **Start screen** (2026-12-31): in `index.html`, so it's there before any script; `src/ui/Loading.ts` takes it away once everything is loaded and
+  the first pictures are drawn, or says so if the game can't start. The jumper is preloaded.
 - **Deploy** (2026-12-31): `./deploy.sh` (`--dry-run` only shows it) tests and builds the last commit and syncs `dist/` to Hostpoint,
   https://flieg-simi-flieg.kimiyu.ch. Server settings (https, caching, compression, noindex) are in `public/.htaccess`.
 - **It's called «Flieg Simi Flieg»** (Marcel, 2026-12-31): title, description, canonical and OG tags in `index.html`; `favicon.svg` (the .ico and

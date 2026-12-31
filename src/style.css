@@ -16,6 +16,16 @@ body { font: 400 15px/1.4 Inter, system-ui, sans-serif; color: #fff; user-select
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 
+/* the start screen: there before any script, away with the first picture (Loading.ts) */
+#loading { position: fixed; inset: 0; z-index: 1; display: grid; align-content: center; justify-items: center; gap: 28px; padding: 24px; background: linear-gradient(#16407c, #3f74b5 60%, #a9c3df); text-align: center; transition: opacity 0.5s, visibility 0.5s; }
+#loading.done { opacity: 0; visibility: hidden; pointer-events: none; }
+#loading .name { font: 600 clamp(72px, 14vh, 128px)/0.88 'Barlow Condensed', 'Arial Narrow', sans-serif; text-align: left; }
+#loading .line { position: relative; width: 180px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.25); overflow: hidden; }
+/* only transform: it keeps going while the script is busy */
+#loading .line i { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform: translateX(-100%); animation: along 1.4s ease-in-out infinite; }
+#loading.failed .line { display: none; }
+@keyframes along { to { transform: translateX(100%); } }
+
 /* Line's glass, darker: white type has to stand on bright snow */
 .glass { border: 1px solid rgb(255 255 255 / 0.18); border-radius: 18px; background: linear-gradient(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.08)), rgb(var(--shade) / 0.6); box-shadow: 0 20px 60px rgb(10 10 30 / 0.3); }
 .pill { border-radius: 999px; }
@@ -135,5 +145,7 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 }
 @media (prefers-reduced-motion: reduce) {
 	#hint.now, #action.now { animation: none; }
+	#loading { transition: none; }
+	#loading .line i { transform: none; opacity: 0.7; animation: none; }
 	#ring.closing #closing { transform: none; }
 }

@@ -1,4 +1,4 @@
-import { NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { DefaultLoadingManager, NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { Wind as WindSound } from './audio/wind';
 import { advanceLoop } from './core/loop';
 import { autopilot } from './game/autopilot';
@@ -11,6 +11,7 @@ import { type Ticket, Records } from './records';
 import { World } from './render/World';
 import { Fullscreen } from './ui/fullscreen';
 import { Hud } from './ui/Hud';
+import { Loading } from './ui/Loading';
 import { Touch } from './ui/Touch';
 import { Hill, OBERSTDORF } from './world/Hill';
 
@@ -32,6 +33,10 @@ const TEACH = 3;
 /** the camera after a good take-off: s it lasts, m the eye and what it looks at stay below */
 const RISE = { time: 1.6, eye: 0.8, look: 0.7 };
 
+const loading = new Loading();
+/** the crowd and the nets too, or they'd pop up; but not for ever */
+const everything = Promise.race([new Promise<void>((done) => (DefaultLoadingManager.onLoad = done)), new Promise<void>((done) => setTimeout(done, 8000))]);
+
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -47,6 +52,7 @@ const record = new Records();
 // the first ticket while the model loads; the game doesn't wait for a slow server
 const [jumper] = await Promise.all([Jumper.load(), Promise.race([record.fetchTicket(), new Promise((done) => setTimeout(done, 1500))])]);
 scene.add(jumper.root);
+await everything;
 
 const input = new Input(canvas);
 const hud = new Hud();
@@ -195,9 +201,10 @@ function frame(now: number) {
 		restart();
 		keys.action = false;
 	}
-	const { steps, alpha } = advanceLoop(loop, dt, DT);
+	// the first pictures take long (the shaders): behind the start screen, and nothing moves yet
+	const { steps, alpha } = loading.done ? advanceLoop(loop, dt, DT) : { steps: 0, alpha: 0 };
 	// a press in a frame without a step waits for the next one
-	if (!steps && keys.action) input.again();
+	if (!steps && keys.action && loading.done) input.again();
 	for (let i = 0; i < steps; i++) {
 		prev.set(jump.side, jump.y, -jump.x);
 		flight.step(AUTO ? autopilot(jump, FALL ? { land: 0, tip: FALL === 'forward' } : {}) : keys);
@@ -225,6 +232,7 @@ function frame(now: number) {
 	fullscreen.show(jump.phase === 'bar' || jump.phase === 'done');
 	wind.update(jump.speed, jump.phase === 'air', jump.phase === 'air' ? jump.wind.gust(jump.x + jump.vx * 0.5) : 0);
 	world.render(dt, jump, pos, slope, jumper.tumble);
+	loading.drawn();
 	requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
