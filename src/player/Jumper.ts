@@ -2,14 +2,8 @@ import { type AnimationClip, type Bone, Group, MathUtils, Matrix4, type Mesh, ty
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Jump } from '../game/Jump';
 import { patchAtmosphere } from '../line/render/Atmosphere';
-import { type Pose, POSES } from './poses';
 
 const RAD = Math.PI / 180;
-const X = new Vector3(1, 0, 0);
-const Z = new Vector3(0, 0, 1);
-const q1 = new Quaternion();
-const q2 = new Quaternion();
-const m1 = new Matrix4();
 const v1 = new Vector3();
 
 /** light round the figure's edge, and a soft fill so it reads against bright snow (Line's Rider.ts, RigModel.ts) */
@@ -21,26 +15,23 @@ const RIM_GLSL = /* glsl */ `
 	totalEmissiveRadiance += uSunFogColor * diffuseColor.rgb * rim * (0.35 + 1.2 * toSun * toSun) + diffuseColor.rgb * 0.12;
 }`;
 
-interface Rest {
-	bone: Bone;
-	local: Quaternion;
-	/** the parent's rest rotation in the character's frame */
-	parentQ: Quaternion;
-}
-
 /** a rotation for every bone, and how far each ski's tip points out (rad) */
 interface Key {
-	turns: Map<string, Quaternion>;
+	turns: Map<Object3D, Quaternion>;
 	v: number;
 }
 
-const CLIPS = ['sit', 'inrun', 'takeoff', 'flight', 'flight_open', 'telemark', 'land', 'cheer'] as const;
-type KeyName = (typeof CLIPS)[number] | keyof typeof POSES;
+const CLIPS = ['sit', 'inrun', 'takeoff', 'flight', 'flight_open', 'telemark', 'land', 'ride', 'cheer', 'fall'] as const;
 
 /** the boot's toe in the rest pose (left; resources/models/JUMPER.md) */
 const TOE = new Vector3(0.152, 0, 0.204);
 /** ° the line from the ankles to the head is above the skis, in `flight` and `flight_open` */
 const LEAN = [26, 52] as const;
+/** where the skis lie in `fall`: the ski model's position and rotation (JUMPER.md) */
+const FALLEN = [
+	[new Vector3(0.4472, 0.9132, -0.086), new Quaternion(-0.8788, -0.1815, 0.3124, 0.3118)],
+	[new Vector3(-0.4135, 1.0721, -0.044), new Quaternion(-0.4764, -0.433, 0.7475, 0.1639)],
+] as const;
 /** m the skis' base is over the snow */
 const CLEAR = 0.015;
 /** m the skis' toe pieces are over the snow: the poses' origin */
@@ -53,10 +44,11 @@ const BINDING = 0.028 + CLEAR;
 export class Jumper {
 	readonly root = new Group();
 	private readonly stand = new Group();
-	private readonly feet: { foot: Bone; toe: Vector3; at: Vector3; ski: Group; out: 1 | -1 }[];
-	private readonly rest = new Map<string, Rest>();
-	private readonly hips: Bone;
-	private readonly keys = {} as Record<KeyName, Key>;
+	private readonly feet: { foot: Bone; toe: Vector3; at: Vector3; ski: Group; fallen: Matrix4; out: 1 | -1 }[];
+	private readonly hips: Object3D;
+	/** the hips' place in `fall` */
+	private readonly lying: Vector3;
+	private readonly keys = {} as Record<(typeof CLIPS)[number], Key>;
 	private readonly pose: Key;
 	private readonly between: Key;
 	/** rad, the skis' tips down against the way they go */
@@ -71,27 +63,28 @@ export class Jumper {
 
 	constructor(char: Object3D, clips: AnimationClip[], ski: Object3D) {
 		char.updateMatrixWorld(true);
-		const inv = new Matrix4().copy(char.matrixWorld).invert();
-		char.traverse((o) => {
-			const bone = o as Bone;
-			if (!bone.isBone) return;
-			const parentQ = new Quaternion();
-			m1.multiplyMatrices(inv, bone.parent!.matrixWorld).decompose(new Vector3(), parentQ, new Vector3());
-			this.rest.set(norm(bone.name), { bone, local: bone.quaternion.clone(), parentQ });
-		});
-		this.hips = this.bone('hips').bone;
-		this.feet = ([['l', 1], ['r', -1]] as const).map(([side, out]) => {
-			const { bone: foot } = this.bone(`foot.${side}`);
+		this.hips = char.getObjectByName('hips')!;
+		this.feet = ([['l', 1], ['r', -1]] as const).map(([side, out], i) => {
+			const foot = char.getObjectByName(`foot${side}`) as Bone;
 			const model = ski.clone();
 			model.rotation.y = -Math.PI / 2;
 			model.updateMatrixWorld(true);
 			model.position.sub(model.getObjectByName('toe')!.getWorldPosition(new Vector3()));
+			model.updateMatrix();
+			const fallen = new Matrix4().compose(...FALLEN[i]!, new Vector3(1, 1, 1)).multiply(model.matrix.clone().invert());
 			const holder = new Group().add(model);
-			return { foot, toe: foot.worldToLocal(TOE.clone().setX(TOE.x * out)), at: new Vector3(), ski: holder, out };
+			return { foot, toe: foot.worldToLocal(TOE.clone().setX(TOE.x * out)), at: new Vector3(), ski: holder, fallen, out };
 		});
-		for (const name of CLIPS) this.keys[name] = this.fromClip(clips.find((c) => c.name === `jump_${name}`)!, name.startsWith('flight') ? 15 : 0);
-		this.keys.ride = this.fromNumbers(POSES.ride, 0);
-		this.keys.fall = this.fromNumbers(POSES.fall, 25);
+		const clip = (name: string) => clips.find((c) => c.name === `jump_${name}`)!;
+		for (const name of CLIPS) {
+			const turns = new Map<Object3D, Quaternion>();
+			for (const t of clip(name).tracks) {
+				const [bone, what] = t.name.split('.') as [string, string];
+				if (what === 'quaternion') turns.set(char.getObjectByName(bone)!, new Quaternion().fromArray(t.values));
+			}
+			this.keys[name] = { turns, v: name.startsWith('flight') ? 15 * RAD : 0 };
+		}
+		this.lying = new Vector3().fromArray(clip('fall').tracks.find((t) => t.name === 'hips.position')!.values);
 		this.pose = copy(this.keys.sit);
 		this.between = copy(this.keys.flight);
 
@@ -117,15 +110,22 @@ export class Jumper {
 
 	/** `slope`: rad, downhill, of what's under the skis (in the air: of the flight) */
 	update(dt: number, j: Jump, pos: Vector3, slope: number) {
+		const fall = j.landing === 'fall';
 		const [to, rate, tilt] = this.target(j);
-		blend(this.pose, to, 1 - Math.exp(-rate * dt));
+		// the fall is a cut: the skis turn over on the way
+		blend(this.pose, to, fall ? 1 : 1 - Math.exp(-rate * dt));
 		// on the snow the skis are flat at once
 		this.tilt += (tilt - this.tilt) * (1 - Math.exp(-(j.phase === 'air' ? rate : 25) * dt));
-		for (const [name, q] of this.pose.turns) this.rest.get(name)!.bone.quaternion.copy(q);
+		for (const [bone, q] of this.pose.turns) bone.quaternion.copy(q);
 		this.root.position.copy(pos);
 		const a = slope + this.tilt;
 		this.stand.rotation.x = a;
-		this.stand.position.set(0, Math.cos(a), -Math.sin(a)).multiplyScalar(BINDING);
+		this.stand.position.set(0, Math.cos(a), -Math.sin(a)).multiplyScalar(fall ? BINDING - CLEAR : BINDING);
+		if (fall) {
+			this.hips.position.copy(this.lying);
+			for (const f of this.feet) f.fallen.decompose(f.ski.position, f.ski.quaternion, f.ski.scale);
+			return;
+		}
 		this.root.updateMatrixWorld(true);
 		this.step(j.phase === 'air');
 	}
@@ -160,45 +160,8 @@ export class Jumper {
 			f.at.sub(mid);
 			// on the snow both skis lie on it; in the air each hangs on its boot
 			f.ski.position.set(f.at.x, air ? f.at.y : 0, f.at.z);
-			f.ski.rotation.y = f.out * this.pose.v;
+			f.ski.rotation.set(0, f.out * this.pose.v, 0);
 		}
-	}
-
-	private fromClip(clip: AnimationClip, v: number): Key {
-		const turns = new Map<string, Quaternion>();
-		for (const t of clip.tracks) if (t.name.endsWith('.quaternion')) turns.set(norm(t.name.slice(0, -'.quaternion'.length)), new Quaternion().fromArray(t.values));
-		return { turns, v: v * RAD };
-	}
-
-	private fromNumbers(p: Pose, v: number): Key {
-		const turns = new Map([...this.rest].map(([name, r]) => [name, r.local.clone()]));
-		/** rotates a bone by `d` (the character's axes) from its rest pose */
-		const rotate = (name: string, d: Quaternion) => {
-			const r = this.bone(name);
-			turns.get(norm(name))!.copy(r.parentQ).invert().multiply(d).multiply(r.parentQ).multiply(r.local);
-		};
-		/** about the character's right axis (+ forward), then out to the side */
-		const turn = (name: string, deg: number, side = 0) => rotate(name, q1.setFromAxisAngle(X, deg * RAD).premultiply(q2.setFromAxisAngle(Z, side * RAD)));
-		turn('hips', p.pitch);
-		turn('spine', p.spine);
-		turn('chest', p.chest);
-		turn('head', -p.head);
-		for (const [i, side] of ['l', 'r'].entries()) {
-			const s = i ? -1 : 1;
-			const [thigh, knee, heel] = p.legs[i]!;
-			turn(`upperleg.${side}`, -thigh, s * p.spread);
-			turn(`lowerleg.${side}`, knee);
-			turn(`foot.${side}`, heel - (p.pitch - thigh + knee));
-			// from the T-pose: down, less how far out, then forward or back
-			rotate(`upperarm.${side}`, q1.setFromAxisAngle(X, -p.armFwd * RAD).multiply(q2.setFromAxisAngle(Z, -s * (90 - p.armOut) * RAD)));
-		}
-		return { turns, v: v * RAD };
-	}
-
-	private bone(name: string) {
-		const r = this.rest.get(norm(name));
-		if (!r) throw new Error(`no bone ${name}`);
-		return r;
 	}
 
 	/** where a boot's toe is in the world */
@@ -218,13 +181,11 @@ export class Jumper {
 	}
 }
 
-const norm = (s: string) => s.replace(/[.\s_]/g, '').toLowerCase();
-
 const copy = (k: Key): Key => ({ turns: new Map([...k.turns].map(([n, q]) => [n, q.clone()])), v: k.v });
 
 /** `cur` goes the part `t` of the way to `to` */
 function blend(cur: Key, to: Key, t: number) {
-	for (const [name, q] of cur.turns) q.slerp(to.turns.get(name)!, t);
+	for (const [bone, q] of cur.turns) q.slerp(to.turns.get(bone)!, t);
 	cur.v += (to.v - cur.v) * t;
 	return cur;
 }

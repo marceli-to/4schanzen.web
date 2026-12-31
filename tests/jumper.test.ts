@@ -41,6 +41,8 @@ function gaps(pilot: Pilot) {
 		j.step(autopilot(j, pilot), DT);
 		const slope = j.phase === 'air' ? j.descent : j.phase === 'slide' ? hill.slope(j.x) : hill.inrun(j.toEdge).angle;
 		jumper.update(DT, j, pos.set(0, j.y, -j.x), slope);
+		// fallen, the boots are off the skis
+		if (j.landing === 'fall') continue;
 		worst[j.phase] = Math.max(worst[j.phase] ?? 0, ...jumper.gaps());
 	}
 	return { worst, landing: j.landing };
@@ -57,20 +59,40 @@ describe('the jumper', () => {
 		expect(landings).toEqual(['two-feet', 'telemark', 'fall']);
 	});
 
-	test('sits on the bar', () => {
-		jumper.reset();
-		jumper.update(DT, new Jump(hill), new Vector3(), 0);
+	/** the lowest point of the figure where `part` holds */
+	function lowest(part: (v: Vector3) => boolean) {
 		jumper.root.updateMatrixWorld(true);
-		let seat = Infinity;
+		let low = Infinity;
 		const v = new Vector3();
 		jumper.root.traverse((o) => {
 			const skin = o as SkinnedMesh;
 			if (!skin.isSkinnedMesh) return;
 			for (let i = 0; i < skin.geometry.getAttribute('position').count; i++) {
 				skin.getVertexPosition(i, v).applyMatrix4(skin.matrixWorld);
-				if (Math.abs(v.x) < 0.22 && Math.abs(v.z - BAR.back) < 0.05) seat = Math.min(seat, v.y);
+				if (part(v)) low = Math.min(low, v.y);
 			}
 		});
+		return low;
+	}
+
+	test('sits on the bar', () => {
+		jumper.reset();
+		jumper.update(DT, new Jump(hill), new Vector3(), 0);
+		const seat = lowest((v) => Math.abs(v.x) < 0.22 && Math.abs(v.z - BAR.back) < 0.05);
 		expect(Math.abs(seat - BAR.up)).toBeLessThan(0.02);
+	});
+
+	test('lies on the snow after a fall, and gets back on the skis', () => {
+		const j = new Jump(hill);
+		j.phase = 'slide';
+		j.landing = 'fall';
+		jumper.update(DT, j, new Vector3(), 0);
+		expect(Math.abs(lowest(() => true))).toBeLessThan(0.02);
+		// where JUMPER.md says the left ski's toe piece lands; the jumper looks to −Z
+		const toe = jumper.root.getObjectByName('toe')!.getWorldPosition(new Vector3());
+		expect(toe.distanceTo(new Vector3(-0.3251, 0.8051 + 0.028, 0.0305))).toBeLessThan(0.002);
+		jumper.reset();
+		jumper.update(DT, new Jump(hill), new Vector3(), 0);
+		expect(Math.max(...jumper.gaps())).toBeLessThan(0.001);
 	});
 });

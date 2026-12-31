@@ -8,7 +8,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   `npm install`, `npm run dev`, then http://localhost:5191. `npm test`, `npm run build`.
   - Keys: Space (start, take-off, landing), ↑ / ↓ (lean), M (mute). Touch: drag on the left half, tap on the right.
   - `?auto` jumps by itself, `?side` shows it from the side (to judge the poses), `?time=morning|noon|golden|overcast|night` changes the light.
-  - `src/world/Hill.ts` the profile, `src/game/Jump.ts` the physics (every tuning value is in `T`), `src/player/poses.ts` the poses.
+  - `src/world/Hill.ts` the profile, `src/game/Jump.ts` the physics (every tuning value is in `T`), `src/player/Jumper.ts` the figure.
 - **The environment is in** (2026-12-31), as much of Line as fits: sky, clouds, light, snow, spruces, ski tracks, spray,
   crowd, flags, nets, bloom and grading.
   - `src/line/` holds Line's modules nearly unchanged (its README says from which commit, and what was written anew).
@@ -22,7 +22,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   turns round to the hill.
 - **The generator's jumper is in the game** (2026-12-31), with its own skis. `src/player/Jumper.ts` blends the model's held key poses itself
   (no AnimationMixer), moves the hips so the boots' toes stay put, and seats each ski under its boot. The skis follow the attack angle.
-  - Fall and ride-out have no clip: they're numbers in `src/player/poses.ts`.
+  - The fall is a cut, not a blend, with the skis placed by JUMPER.md's table (`FALLEN`).
   - The start bar (`BAR` in `src/render/Inrun.ts`) is placed to the `jump_sit` pose.
   - `tests/jumper.test.ts` runs the real model through whole jumps: boots on the skis, seat on the bar.
   - Files as delivered, with JUMPER.md: `resources/models/`. The game loads the copies in `public/models/`.
@@ -33,7 +33,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 2. Check it on a phone (touch, frame rate).
 3. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
 4. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
-   landing; flight to telemark is hidden by letting the skis hang on the boots). Recolouring 63 / 35 not tried. Clips for fall and ride-out would be nice.
+   landing; flight to telemark is hidden by letting the skis hang on the boots). Recolouring 63 / 35 not tried.
 
 ## Decisions
 
