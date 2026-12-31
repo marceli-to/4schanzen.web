@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { Wind } from './audio/wind';
 import { advanceLoop } from './core/loop';
 import { autopilot } from './game/autopilot';
@@ -6,34 +6,28 @@ import { DT, Jump } from './game/Jump';
 import { scoreJump } from './game/score';
 import { Input } from './input';
 import { Jumper } from './player/Jumper';
-import { buildHill } from './render/HillView';
+import { World } from './render/World';
 import { Hud } from './ui/Hud';
 import { Hill, OBERSTDORF } from './world/Hill';
 
 const params = new URLSearchParams(location.search);
-/** ?auto: jumps by itself; ?side: seen from the side, to judge the poses */
+/** ?auto: jumps by itself; ?side: seen from the side, to judge the poses; ?time=morning|noon|golden|overcast|night */
 const AUTO = params.has('auto');
 const SIDE = params.has('side');
+const PHONE = matchMedia('(pointer: coarse)').matches;
 const BEST = `4schanzen.best.${OBERSTDORF.name}`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
-const renderer = new WebGLRenderer({ canvas, antialias: true });
+const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
+// the picture's last passes do it
+renderer.toneMapping = NoToneMapping;
 const scene = new Scene();
-scene.background = new Color(0xaeb8c4);
-scene.fog = new Fog(0xaeb8c4, 140, 520);
-const camera = new PerspectiveCamera(55, 1, 0.1, 900);
-scene.add(new HemisphereLight(0xe6eefa, 0x8d949c, 1.9));
-const sun = new DirectionalLight(0xfff3e0, 2.2);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
-sun.shadow.normalBias = 0.05;
-scene.add(sun, sun.target);
+const camera = new PerspectiveCamera(55, 1, 0.3, 12000);
 
 const hill = new Hill(OBERSTDORF);
-scene.add(buildHill(hill));
+const world = new World(renderer, scene, camera, hill, PHONE, params.get('time'));
 const jumper = await Jumper.load();
 scene.add(jumper.root);
 
@@ -56,6 +50,7 @@ let cut = true;
 function restart() {
 	jump = new Jump(hill);
 	jumper.reset();
+	world.reset();
 	hud.result(null);
 	shown = false;
 	cut = true;
@@ -107,8 +102,7 @@ const lastLook = new Vector3();
 const target = new Vector3();
 
 function resize() {
-	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-	renderer.setSize(innerWidth, innerHeight, false);
+	world.resize(innerWidth, innerHeight);
 	camera.aspect = innerWidth / innerHeight;
 	camera.updateProjectionMatrix();
 }
@@ -140,11 +134,9 @@ function frame(now: number) {
 	const slope = jump.phase === 'air' ? jump.descent : jump.phase === 'bar' || jump.phase === 'inrun' ? hill.inrun(jump.toEdge).angle : hill.slope(jump.x);
 	jumper.update(dt, jump, pos, slope);
 	follow(dt);
-	sun.target.position.copy(pos);
-	sun.position.copy(pos).add(to.set(-38, 62, 30));
 	hud.update(jump);
 	wind.update(jump.speed, jump.phase === 'air');
-	renderer.render(scene, camera);
+	world.render(dt, jump, pos, slope);
 	requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

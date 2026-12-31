@@ -1,6 +1,7 @@
-import { type Bone, Group, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
+import { type Bone, Group, Matrix4, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Jump } from '../game/Jump';
+import { patchAtmosphere } from '../line/render/Atmosphere';
 import { ease, POSES, type Pose } from './poses';
 
 const RAD = Math.PI / 180;
@@ -10,6 +11,15 @@ const q1 = new Quaternion();
 const q2 = new Quaternion();
 const m1 = new Matrix4();
 const v1 = new Vector3();
+
+/** light round the figure's edge, and a soft fill so it reads against bright snow (Line's Rider.ts, RigModel.ts) */
+const RIM_GLSL = /* glsl */ `
+{
+	vec3 V = normalize(uCamPos - vAtmoWorld);
+	float rim = pow(1.0 - max(dot(normal, normalize((viewMatrix * vec4(V, 0.0)).xyz)), 0.0), 3.0);
+	float toSun = max(dot(-V, uSunDir), 0.0);
+	totalEmissiveRadiance += uSunFogColor * diffuseColor.rgb * rim * (0.35 + 1.2 * toSun * toSun) + diffuseColor.rgb * 0.12;
+}`;
 
 interface Rest {
 	bone: Bone;
@@ -72,7 +82,10 @@ export class Jumper {
 		this.root.traverse((o) => {
 			const mesh = o as Mesh;
 			if (!mesh.isMesh) return;
-			mesh.castShadow = true;
+			mesh.castShadow = mesh.receiveShadow = true;
+			patchAtmosphere(mesh.material as MeshStandardMaterial, (shader) => {
+				shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${RIM_GLSL}`);
+			}, 'jumper');
 			mesh.frustumCulled = false;
 		});
 	}

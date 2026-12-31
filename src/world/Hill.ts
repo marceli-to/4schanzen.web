@@ -28,6 +28,8 @@ export interface HillSpec {
 	rL: number;
 	r2: number;
 	outrun: number;
+	/** of the take-off edge, about (m): the light on the trees' snow and the clouds go by it */
+	altitude: number;
 	/** what a metre is worth */
 	meterPoints: number;
 }
@@ -52,6 +54,7 @@ export const OBERSTDORF: HillSpec = {
 	rL: 320,
 	r2: 92,
 	outrun: 110,
+	altitude: 930,
 	meterPoints: 1.8,
 };
 

@@ -1,0 +1,114 @@
+import { Group, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { render as R } from '../line/config';
+import { atmo } from '../line/render/Atmosphere';
+import { View } from '../line/render/CulledMesh';
+import { blendPalette, createPalette, TIME_PRESETS, type TimePreset } from '../line/render/Grading';
+import { origin } from '../line/render/Origin';
+import { Particles } from '../line/render/Particles';
+import { Post } from '../line/render/Post';
+import { Sky } from '../line/render/Sky';
+import { TrailMap } from '../line/render/TrailMap';
+import type { Weights } from '../line/world/Biomes';
+import type { Jump } from '../game/Jump';
+import type { Hill } from '../world/Hill';
+import { Crowd } from './Crowd';
+import { Forest } from './Forest';
+import { buildHill } from './HillView';
+import { buildLand } from './Land';
+import { buildVillage } from './Village';
+
+const SNOW: Weights = [1, 0, 0, 0];
+const RIGHT = new Vector3(1, 0, 0);
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** everything round the jumper: Line's sky, light, snow, trees, people and picture, on our hill */
+export class World {
+	private readonly palette = createPalette();
+	private readonly view = new View();
+	private readonly sky: Sky;
+	private readonly forest: Forest;
+	private readonly crowd: Crowd;
+	private readonly particles: Particles;
+	private readonly trails: TrailMap;
+	private readonly post: Post;
+	private readonly vel = new Vector3();
+	private readonly stamped = new Vector3();
+	private landed = false;
+
+	constructor(private readonly renderer: WebGLRenderer, scene: Scene, private readonly camera: PerspectiveCamera, private readonly hill: Hill, phone: boolean, time: string | null) {
+		origin.set(0, hill.spec.altitude, 0);
+		atmo.uOrigin.value.copy(origin);
+		if (phone) R.shadowSize = 1024;
+		const at = TIME_PRESETS.includes(time as TimePreset) ? (time as TimePreset) : 'morning';
+		blendPalette(this.palette, at, at, 0, SNOW, false, true);
+		// the landing hill mostly in the sun
+		this.palette.clouds *= 0.7;
+		this.palette.cloudShade *= 0.35;
+		this.sky = new Sky(scene);
+		this.sky.apply(this.palette);
+		this.forest = new Forest(hill, phone ? 'medium' : 'high');
+		this.crowd = new Crowd(hill, phone ? 0.5 : 1);
+		const village = new Group();
+		void buildVillage(hill).then((g) => village.add(g));
+		scene.add(buildLand(hill), buildHill(hill), this.forest.group, this.crowd.group, village);
+		this.particles = new Particles(scene);
+		this.particles.quality = phone ? 0.6 : 1;
+		this.particles.setAmbient(SNOW, 0, 0);
+		this.particles.setDust(0.6);
+		this.trails = new TrailMap(renderer);
+		this.post = new Post(renderer, scene, camera);
+		this.post.composer.multisampling = phone ? 2 : 4;
+	}
+
+	resize(w: number, h: number) {
+		this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+		this.post.setSize(w, h);
+		this.particles.resize();
+	}
+
+	reset() {
+		this.landed = false;
+		this.trails.clear();
+	}
+
+	/** once the jumper and the camera are in place; `pos`: the jumper's feet, `slope`: rad, downhill, of their way */
+	render(dt: number, j: Jump, pos: Vector3, slope: number) {
+		const { camera } = this;
+		this.sky.follow(camera.position, pos);
+		this.view.look(camera, origin);
+		this.view.light(this.sky.sun.target.position, this.sky.sunDir, R.shadowRange, true, origin);
+		atmo.uCamPos.value.copy(camera.position);
+		atmo.uFogBaseY.value = pos.y - 40;
+		atmo.uTime.value += dt;
+		this.forest.update(camera, this.view);
+		this.snow(dt, j, pos, slope);
+		this.crowd.update(dt);
+		this.particles.update(dt);
+		this.trails.update(dt, pos.x, pos.z);
+		this.post.apply(this.palette, CALM ? 0 : Math.min(1, Math.max(0, (j.speed - 18) / 14)) * 0.5);
+		this.post.render(dt);
+	}
+
+	/** what the skis do to the snow */
+	private snow(dt: number, j: Jump, pos: Vector3, slope: number) {
+		this.vel.set(0, -Math.sin(slope), -Math.cos(slope)).multiplyScalar(j.speed);
+		if (j.phase === 'inrun') this.particles.carve(dt, pos, this.vel, RIGHT, 0, 0.4, j.speed, 0, SNOW, 0.35);
+		if (j.phase !== 'slide') return;
+		const fall = j.landing === 'fall';
+		if (!this.landed) {
+			this.landed = true;
+			this.stamped.copy(pos);
+			this.particles.slam(pos, this.vel, this.vel.clone().normalize(), fall ? 1 : 0.35, fall ? 0.6 : 0.1, SNOW);
+			this.crowd.cheer(pos.z, fall ? 0.15 : Math.min(1, Math.max(0.3, 0.5 + (j.distance - this.hill.spec.k) / 30)));
+		}
+		// both skis' tracks, a piece for every step of the way
+		const way = this.stamped.distanceTo(pos);
+		if (way > 0.3) {
+			const mid = (this.stamped.z + pos.z) / 2;
+			for (const s of [-1, 1]) this.trails.stamp(pos.x + s * (fall ? 0.3 : 0.16), mid, 0, fall ? 0.8 : 0.9, way / 2 + 0.15, fall ? 0.4 : 0.075);
+			this.stamped.copy(pos);
+		}
+		const brake = pos.z < -this.hill.U.x ? 0.5 : 0.06;
+		for (const side of [-1, 1]) this.particles.carve(dt / 2, pos, this.vel, RIGHT, side * (fall ? 1 : 0.3), fall ? 4 : 0.5, j.speed, fall ? 0.6 : brake, SNOW);
+	}
+}
