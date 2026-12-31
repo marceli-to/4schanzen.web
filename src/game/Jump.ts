@@ -39,7 +39,8 @@ export const T = {
 	pastHs: 0.03,
 	landLift: 0.35,
 	landDrag: 0.9,
-	brake: 4.8,
+	/** on the flat (m/s²): harder than real, so the result comes soon */
+	brake: 12,
 };
 
 export type Phase = 'bar' | 'inrun' | 'air' | 'slide' | 'done';
@@ -246,7 +247,7 @@ export class Jump {
 		this.slideT += dt;
 		const s = this.hill.slope(this.x);
 		const flat = this.x > this.hill.U.x + 10;
-		const grip = this.landing === 'fall' ? 5.5 : flat ? T.brake : 0.4;
+		const grip = flat ? T.brake : this.landing === 'fall' ? 5.5 : 0.4;
 		this.speed += (T.gravity * Math.sin(s) - grip - 0.004 * this.speed ** 2) * dt;
 		if (this.speed <= 0 || this.x > this.hill.end) {
 			this.speed = 0;

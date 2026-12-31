@@ -150,3 +150,11 @@ describe('the help in the air', () => {
 			}
 	});
 });
+
+test('the run-out is short, whatever the landing', () => {
+	for (const pilot of [{ land: 0.7 }, { land: 0.7, popOff: 0.2 }, { land: 0 }, { land: 0, popOff: 0.2 }]) {
+		const j = new Jump(hill, () => 0.3);
+		while (j.phase !== 'done') j.step(autopilot(j, pilot), DT);
+		expect(j.slideT).toBeLessThan(6);
+	}
+});
