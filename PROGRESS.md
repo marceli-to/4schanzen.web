@@ -24,6 +24,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   turns round to the hill.
 - **The fall is a tumble in code** (2026-12-31): `src/player/Tumble.ts`, every number in `F`. Two kinds (`Jump.fallKind`): tipped over in the air
   = somersaults, landed too late = the legs give way, then rolls. The skis come off, bounce and slide on their own (`LooseSki`).
+  Every hit on the snow (`Tumble.hit`: touchdown, hops, half turns) gives a burst of snow, a thud (`Wind.thud`) and a camera shake
+  (not with reduced motion); the track is ragged, with gaps where the body is in the air.
   Ends in the generator's `jump_fall`, with the legs laid down (`legsDown`), because it holds them up for skis that are now gone.
   `?fall=forward` and `?fall=late` show it, with `&side` from the side. Distance, marks and the slide's length are unchanged.
 - **The generator's jumper is in the game** (2026-12-31), with its own skis. `src/player/Jumper.ts` blends the model's held key poses itself
@@ -35,8 +37,8 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 ## Next
 
 1. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
-2. The fall, part 4, once the movement is approved: snow at every bounce, a thud, a camera shake (not with reduced motion), an uneven track.
-   Perhaps the jumper sits up at the end (needs a pose from the generator).
+2. The fall: Marcel judges the movement, sound and shake. Perhaps the jumper sits up at the end (needs a pose from the generator).
+   After a short fall (70 m) the result takes nearly 8 s: brake it harder on the slope?
 3. Check it on a phone (touch, frame rate).
 4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
 5. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed

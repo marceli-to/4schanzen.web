@@ -13,6 +13,11 @@ const smooth = (a: number, b: number, v: number) => {
 	return t * t * (3 - 2 * t);
 };
 
+/** s a hop of this height takes */
+const long = (high: number) => Math.sqrt((8 * high) / 9.81);
+/** the rolling is fast at first: 1 would be even */
+const EASE = 1.8;
+
 /** every number of the tumble (s, m, rad) */
 export const F = {
 	/** it rolls for this part of the slide, and at most this long: the rest it lies and slides */
@@ -39,6 +44,8 @@ export class Tumble {
 	roll = 0;
 	/** m, the body's lowest point over the snow */
 	hop = 0;
+	/** 0..1, how hard it hits the snow just now; 0: it doesn't */
+	hit = 0;
 	/** 0..1 of the rolling */
 	u = 0;
 	/** 0..1, how wildly the arms and legs go */
@@ -48,6 +55,8 @@ export class Tumble {
 	private readonly time: number;
 	private readonly turns: number;
 	private readonly hard: number;
+	private readonly hits: { at: number; hard: number }[] = [];
+	private last = -1;
 	private readonly q = new Quaternion();
 
 	constructor(
@@ -64,18 +73,38 @@ export class Tumble {
 		this.time = Math.min(F.longest, lasts * F.part);
 		this.turns = Math.max(1, Math.round(this.time / F.turn));
 		this.hard = Math.min(1.1, speed / 26) * (0.85 + random() * 0.3);
+		// the touchdown, the end of every hop, then a softer one for every half turn
+		const start = F.start[kind];
+		if (start) this.hits.push({ at: 0, hard: 0.45 });
+		const [first] = F.hops[kind] as [number, number, number];
+		let at = start;
+		let hard = 1;
+		for (const h of F.hops[kind]) {
+			this.hits.push({ at, hard: Math.min(1, hard * this.hard) });
+			at += long(h * this.hard);
+			hard = 0.8 * Math.sqrt(h / first);
+		}
+		this.hits.push({ at, hard: hard * this.hard });
+		for (let i = 1; i <= this.turns * 2; i++) {
+			const u = 1 - (1 - i / (this.turns * 2)) ** (1 / EASE);
+			const t = start + u * (this.time - start);
+			if (t > at + 0.25) this.hits.push({ at: t, hard: 0.15 + 0.3 * (1 - u) });
+		}
 	}
 
 	/** `t`: s since the touchdown */
 	at(t: number) {
 		const { kind, side } = this;
 		const start = F.start[kind];
+		this.hit = 0;
+		for (const h of this.hits) if (h.at > this.last && h.at <= t) this.hit = Math.max(this.hit, h.hard);
+		this.last = t;
 		this.u = clamp01((t - start) / (this.time - start));
 		// fast at first, slower and slower
 		const late = kind === 'late';
 		const back = late ? -F.back * smooth(0, 0.25, t) * (1 - smooth(0.25, 0.7, t)) : 0;
 		const from = this.from * (1 - smooth(0, 0.6, t));
-		this.roll = from + back + this.turns * TAU * (1 - (1 - this.u) ** 1.8);
+		this.roll = from + back + this.turns * TAU * (1 - (1 - this.u) ** EASE);
 		const yaw = side * F.across[kind] * (late ? smooth(0.12, 0.6, t) : smooth(0.35, 1, this.u));
 		this.turn.setFromAxisAngle(X, this.roll).multiply(this.q.setFromAxisAngle(Y, yaw));
 		this.flail = smooth(0, 0.3, t) * (1 - this.u) ** 0.7;
@@ -83,9 +112,9 @@ export class Tumble {
 		let s = t - start;
 		for (const h of F.hops[kind]) {
 			const high = h * this.hard;
-			const long = Math.sqrt((8 * high) / 9.81);
-			if (s >= 0 && s < long) this.hop = 4 * high * (s / long) * (1 - s / long);
-			s -= long;
+			const l = long(high);
+			if (s >= 0 && s < l) this.hop = 4 * high * (s / l) * (1 - s / l);
+			s -= l;
 		}
 	}
 }

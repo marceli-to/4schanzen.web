@@ -10,6 +10,7 @@ import { Sky } from '../line/render/Sky';
 import { TrailMap } from '../line/render/TrailMap';
 import type { Weights } from '../line/world/Biomes';
 import type { Jump } from '../game/Jump';
+import type { Tumble } from '../player/Tumble';
 import type { Hill } from '../world/Hill';
 import { Crowd } from './Crowd';
 import { Forest } from './Forest';
@@ -72,7 +73,7 @@ export class World {
 	}
 
 	/** once the jumper and the camera are in place; `pos`: the jumper's feet, `slope`: rad, downhill, of their way */
-	render(dt: number, j: Jump, pos: Vector3, slope: number) {
+	render(dt: number, j: Jump, pos: Vector3, slope: number, tumble: Tumble | null) {
 		const { camera } = this;
 		this.sky.follow(camera.position, pos);
 		this.view.look(camera, origin);
@@ -81,7 +82,7 @@ export class World {
 		atmo.uFogBaseY.value = pos.y - 40;
 		atmo.uTime.value += dt;
 		this.forest.update(camera, this.view);
-		this.snow(dt, j, pos, slope);
+		this.snow(dt, j, pos, slope, tumble);
 		this.crowd.update(dt);
 		this.particles.update(dt);
 		this.trails.update(dt, pos.x, pos.z);
@@ -90,7 +91,7 @@ export class World {
 	}
 
 	/** what the skis do to the snow */
-	private snow(dt: number, j: Jump, pos: Vector3, slope: number) {
+	private snow(dt: number, j: Jump, pos: Vector3, slope: number, tumble: Tumble | null) {
 		this.vel.set(0, -Math.sin(slope), -Math.cos(slope)).multiplyScalar(j.speed);
 		if (j.phase === 'inrun') this.particles.carve(dt, pos, this.vel, RIGHT, 0, 0.4, j.speed, 0, SNOW, 0.35);
 		if (j.phase !== 'slide') return;
@@ -98,17 +99,41 @@ export class World {
 		if (!this.landed) {
 			this.landed = true;
 			this.stamped.copy(pos);
-			this.particles.slam(pos, this.vel, this.vel.clone().normalize(), fall ? 1 : 0.35, fall ? 0.6 : 0.1, SNOW);
+			if (!fall) this.particles.slam(pos, this.vel, this.vel.clone().normalize(), 0.35, 0.1, SNOW);
 			this.crowd.cheer(pos.z, fall ? 0.15 : Math.min(1, Math.max(0.3, 0.5 + (j.distance - this.hill.spec.k) / 30)));
+		}
+		if (tumble) {
+			this.tumbled(dt, j, pos, tumble);
+			return;
 		}
 		// both skis' tracks, a piece for every step of the way
 		const way = this.stamped.distanceTo(pos);
 		if (way > 0.3) {
 			const mid = (this.stamped.z + pos.z) / 2;
-			for (const s of [-1, 1]) this.trails.stamp(pos.x + s * (fall ? 0.3 : 0.16), mid, 0, fall ? 0.8 : 0.9, way / 2 + 0.15, fall ? 0.4 : 0.075);
+			for (const s of [-1, 1]) this.trails.stamp(pos.x + s * 0.16, mid, 0, 0.9, way / 2 + 0.15, 0.075);
 			this.stamped.copy(pos);
 		}
 		const brake = pos.z < -this.hill.U.x ? 0.5 : 0.06;
-		for (const side of [-1, 1]) this.particles.carve(dt / 2, pos, this.vel, RIGHT, side * (fall ? 1 : 0.3), fall ? 4 : 0.5, j.speed, fall ? 0.6 : brake, SNOW);
+		for (const side of [-1, 1]) this.particles.carve(dt / 2, pos, this.vel, RIGHT, side * 0.3, 0.5, j.speed, brake, SNOW);
+	}
+
+	/** a fall: a burst at every hit, spray and a ragged track only where the body is on the snow */
+	private tumbled(dt: number, j: Jump, pos: Vector3, { hit, hop, roll, u }: Tumble) {
+		if (hit) {
+			this.particles.slam(pos, this.vel, this.vel.clone().normalize(), hit, 0.7, SNOW);
+			this.trails.stamp(pos.x, pos.z, 0, 0.6 + 0.4 * hit, 0.7 + hit, 0.45 + 0.35 * hit);
+		}
+		if (hop > 0.12) {
+			this.stamped.copy(pos);
+			return;
+		}
+		const way = this.stamped.distanceTo(pos);
+		if (way > 0.3) {
+			// rolling, it lies now wide, now narrow, now more to one side
+			const wild = 1 - u;
+			this.trails.stamp(pos.x + 0.35 * wild * Math.sin(roll), (this.stamped.z + pos.z) / 2, 0, 0.75, way / 2 + 0.15, 0.55 - 0.25 * wild * Math.cos(roll * 2));
+			this.stamped.copy(pos);
+		}
+		for (const side of [-1, 1]) this.particles.carve(dt / 2, pos, this.vel, RIGHT, side, 4, j.speed, 0.6, SNOW);
 	}
 }

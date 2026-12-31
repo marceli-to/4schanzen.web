@@ -49,6 +49,9 @@ const look = new Vector3();
 const eye = new Vector3();
 const to = new Vector3();
 let cut = true;
+/** how much the camera shakes: a hit adds to it, it dies away */
+let shake = 0;
+let shakeT = 0;
 
 function restart() {
 	jump = new Jump(hill);
@@ -57,6 +60,7 @@ function restart() {
 	hud.result(null);
 	shown = false;
 	cut = true;
+	shake = 0;
 	prev.set(0, jump.y, -jump.x);
 }
 
@@ -106,6 +110,13 @@ function follow(dt: number) {
 	target.lerp(look, k);
 	lastLook.copy(pos);
 	camera.lookAt(target);
+	shake *= Math.exp(-6 * dt);
+	shakeT += dt;
+	if (shake > 0.01) {
+		camera.rotateX(shake * 0.016 * Math.sin(shakeT * 61));
+		camera.rotateY(shake * 0.01 * Math.sin(shakeT * 47 + 1));
+		camera.rotateZ(shake * 0.014 * Math.sin(shakeT * 38 + 2));
+	}
 	const fov = 55 + Math.min(1, jump.speed / 28) * 13;
 	camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
 	camera.updateProjectionMatrix();
@@ -147,6 +158,11 @@ function frame(now: number) {
 	pos.set(0, jump.y, -jump.x).sub(prev).multiplyScalar(alpha).add(prev);
 	const slope = jump.phase === 'air' ? jump.descent : jump.phase === 'bar' || jump.phase === 'inrun' ? hill.inrun(jump.toEdge).angle : hill.slope(jump.x);
 	jumper.update(dt, jump, pos, slope);
+	const hit = jumper.tumble?.hit;
+	if (hit) {
+		wind.thud(hit);
+		if (!CALM) shake = Math.min(1.2, shake + hit);
+	}
 	follow(dt);
 	camera.updateMatrixWorld();
 	look.set(0, 0.8, 0).add(pos);
@@ -155,7 +171,7 @@ function frame(now: number) {
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
 	wind.update(jump.speed, jump.phase === 'air');
-	world.render(dt, jump, pos, slope);
+	world.render(dt, jump, pos, slope, jumper.tumble);
 	requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

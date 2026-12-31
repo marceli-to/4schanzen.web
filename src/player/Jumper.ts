@@ -62,7 +62,8 @@ export class Jumper {
 	private readonly hips: Object3D;
 	private readonly flails: { bone: Object3D; far: number; fast: number }[];
 	private readonly skins: SkinnedMesh[] = [];
-	private tumble: Tumble | null = null;
+	/** the fall under way: what the snow, the sound and the camera go by */
+	tumble: Tumble | null = null;
 	/** the hips' place against the jump's point as the fall begins */
 	private readonly thrown = new Vector3();
 	private readonly keys = {} as Record<(typeof CLIPS)[number], Key>;
