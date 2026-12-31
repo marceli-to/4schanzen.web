@@ -27,7 +27,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   Every hit on the snow (`Tumble.hit`: touchdown, hops, half turns) gives a burst of snow, a thud (`Wind.thud`) and a camera shake
   (not with reduced motion); the track is ragged, with gaps where the body is in the air.
   Ends in the generator's `jump_fall`, with the legs laid down (`legsDown`), because it holds them up for skis that are now gone.
-  `?fall=forward` and `?fall=late` show it, with `&side` from the side. Distance, marks and the slide's length are unchanged.
+  `?fall=forward` and `?fall=late` show it, with `&side` from the side. Distance and marks are unchanged.
 - **The generator's jumper is in the game** (2026-12-31), with its own skis. `src/player/Jumper.ts` blends the model's held key poses itself
   (no AnimationMixer), moves the hips so the boots' toes stay put, and seats each ski under its boot. The skis follow the attack angle.
   - The start bar (`BAR` in `src/render/Inrun.ts`) is placed to the `jump_sit` pose.
@@ -38,7 +38,6 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 
 1. Marcel: play it. Is the take-off timing fair, is it fun, or too easy? Then tune `T`. (The flight makes sense, 2026-12-31.)
 2. The fall: Marcel judges the movement, sound and shake. Perhaps the jumper sits up at the end (needs a pose from the generator).
-   After a short fall (70 m) the result takes nearly 8 s: brake it harder on the slope?
 3. Check it on a phone (touch, frame rate).
 4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
 5. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
@@ -56,6 +55,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   (99 or 108 m; 99 used: it gives 92.6 km/h, published 93.2).
 - **Lift and drag are tuned, not measured:** a perfect jump is about 140 m (hill record 143.5 to 144.5 m).
 - **The run-out brakes harder than real** (`T.brake`, 12 m/s²; Marcel, 2026-12-31): the result comes 4 to 5.5 s after the landing.
+- **A fall is over within 5.5 s too** (`T.fallTime`; Marcel, 2026-12-31): after a short jump it brakes harder, and may come to rest on the slope.
 - **The sun stands ahead and to the right, not where it is in Oberstdorf:** from behind, the landing hill would be in shade.
 - **Production dependency `postprocessing`,** the same version as Line's, for bloom, grading and tone mapping.
 - **Plain Vite, TypeScript and three.js, no server** until something needs one.

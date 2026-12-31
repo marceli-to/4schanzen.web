@@ -41,6 +41,9 @@ export const T = {
 	landDrag: 0.9,
 	/** on the flat (m/s²): harder than real, so the result comes soon */
 	brake: 12,
+	/** fallen, on the slope (m/s²): this much, or more until it's over within `fallTime` s */
+	fallGrip: 5.5,
+	fallTime: 5.3,
 };
 
 export type Phase = 'bar' | 'inrun' | 'air' | 'slide' | 'done';
@@ -86,6 +89,7 @@ export class Jump {
 	fallKind: FallKind | null = null;
 	/** s from the touchdown until a fall comes to rest */
 	fallLasts = 0;
+	private fallGrip = T.fallGrip;
 	distance = 0;
 	/** s since the touchdown */
 	slideT = 0;
@@ -248,13 +252,14 @@ export class Jump {
 		this.phase = 'slide';
 		if (this.landing !== 'fall') return;
 		this.fallKind = this.lost ? 'forward' : 'late';
-		this.fallLasts = this.untilRest();
+		// a short jump has more of the hill ahead: it brakes harder
+		while ((this.fallLasts = this.untilRest()) > T.fallTime && this.fallGrip < T.brake) this.fallGrip += 0.1;
 	}
 
 	/** m/s², sliding at x */
 	private slideAcc(x: number, speed: number) {
 		const flat = x > this.hill.U.x + 10;
-		const grip = flat ? T.brake : this.landing === 'fall' ? 5.5 : 0.4;
+		const grip = flat ? T.brake : this.landing === 'fall' ? this.fallGrip : 0.4;
 		return T.gravity * Math.sin(this.hill.slope(x)) - grip - 0.004 * speed ** 2;
 	}
 

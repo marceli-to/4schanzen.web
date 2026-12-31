@@ -110,8 +110,8 @@ describe('the jumper', () => {
 				expect(j.fallKind).toBe(kind);
 				expect(j.slideT).toBeCloseTo(j.fallLasts, 1);
 				expect(high).toBeGreaterThan(0.7);
-				// two seconds more: all of it lies still on the snow
-				for (let i = 0; i < 240; i++) step();
+				// all of it lies still on the snow; a ski may slide on past the jumper for a while
+				for (let i = 0; i < 120 * 8 && (i < 240 || !jumper.loose().every((l) => l.still)); i++) step();
 				expect(over(jumper.center(hips))).toBeLessThan(0.45);
 				let low = Infinity;
 				jumper.root.updateMatrixWorld(true);
@@ -125,7 +125,6 @@ describe('the jumper', () => {
 				expect(skis).toHaveLength(2);
 				for (const { ski, still } of skis) {
 					const at = ski.getWorldPosition(new Vector3());
-					console.log(kind, popOff, 'body', j.x.toFixed(0), 'ski', at.x.toFixed(1), (-at.z).toFixed(0), over(at).toFixed(2), still, 'end', hill.end.toFixed(0), j.fallLasts.toFixed(1));
 					expect(Math.abs(over(at))).toBeLessThan(0.12);
 					expect(still).toBe(true);
 					expect(-at.z).toBeLessThan(hill.end);

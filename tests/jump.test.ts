@@ -158,3 +158,13 @@ test('the run-out is short, whatever the landing', () => {
 		expect(j.slideT).toBeLessThan(6);
 	}
 });
+
+test('a fall is over soon, however short the jump', () => {
+	for (const pilot of [{ land: 0 }, { land: 0, popOff: 0.2 }, { land: 0, skill: 0 }, { land: 0, tip: true }, { land: 0, tip: true, popOff: 0.2 }]) {
+		const j = new Jump(hill, () => 0.3);
+		while (j.phase !== 'done') j.step(autopilot(j, pilot), DT);
+		expect(j.landing).toBe('fall');
+		expect(j.slideT).toBeGreaterThan(3.5);
+		expect(j.slideT).toBeLessThan(5.5);
+	}
+});
