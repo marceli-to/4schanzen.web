@@ -27,7 +27,7 @@ const JUMPS = '4schanzen.jumps';
 const TEACH = 3;
 
 /** the camera after a good take-off: s it lasts, m the eye and what it looks at stay below */
-const RISE = { time: 1.6, eye: 1.7, look: 1.5 };
+const RISE = { time: 1.6, eye: 0.8, look: 0.7 };
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });

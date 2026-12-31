@@ -137,7 +137,7 @@ test('a good take-off carries up from the hill, a missed one stays low', () => {
 		}
 		return max;
 	};
-	expect(highest(0)).toBeGreaterThan(7);
+	expect(highest(0)).toBeGreaterThan(5.8);
 	expect(highest(0.2)).toBeLessThan(5);
 });
 

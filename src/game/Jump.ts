@@ -13,8 +13,8 @@ export const T = {
 	/** take-off: best pressed this long before the edge (s), how forgiving, the speed it gives off the table (m/s; more than real, about 2.5, or the flight looks flat) */
 	popLead: 0.08,
 	popWidth: 0.08,
-	popMin: 1.8,
-	popMax: 3.8,
+	popMin: 1.4,
+	popMax: 3.1,
 	/** still counts this long after the edge (s) */
 	popGrace: 0.06,
 	/** air density / 2 / mass: times an area (m²), the drag or lift per v² */
@@ -23,7 +23,7 @@ export const T = {
 	best: 36,
 	stall: 82,
 	tip: 6,
-	liftMax: 0.78,
+	liftMax: 0.805,
 	dragMin: 0.45,
 	dragRise: 0.3,
 	/** just off the edge the body is still upright and comes forward at this rate (°, °/s) */
