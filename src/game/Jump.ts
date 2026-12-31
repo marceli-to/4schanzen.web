@@ -1,0 +1,240 @@
+import type { Hill } from '../world/Hill';
+
+/** the physics step (s) */
+export const DT = 1 / 120;
+
+/** every number that makes the jump feel the way it does; angles in degrees, SI units */
+export const T = {
+	gravity: 9.81,
+	/** inrun: friction, and air drag in the crouch (1/m) */
+	friction: 0.03,
+	crouchDrag: 0.0021,
+	/** take-off: best pressed this long before the edge (s), how forgiving, the speed it gives off the table (m/s) */
+	popLead: 0.08,
+	popWidth: 0.1,
+	popMin: 1,
+	popMax: 2.5,
+	/** still counts this long after the edge (s) */
+	popGrace: 0.06,
+	/** air density / 2 / mass: times an area (m²), the drag or lift per v² */
+	air: 0.0088,
+	/** the attack angle (body against the airflow): the best one, where it stalls, where the jumper tips over */
+	best: 36,
+	stall: 82,
+	tip: 6,
+	liftMax: 0.84,
+	dragMin: 0.45,
+	dragRise: 0.3,
+	/** just off the edge the body is still upright and comes forward at this rate (°, °/s) */
+	startAttack: 62,
+	startRate: -34,
+	/** the balance: it runs away from the best angle, the player holds it (°/s² per °, 1/s, °/s²) */
+	unstable: 2.2,
+	damping: 1.6,
+	control: 95,
+	gust: 20,
+	/** landing: s the telemark needs, and a landing on two feet; every metre past the hill size needs more */
+	telemark: 0.34,
+	twoFeet: 0.12,
+	pastHs: 0.03,
+	landLift: 0.35,
+	landDrag: 0.9,
+	brake: 4.8,
+};
+
+export type Phase = 'bar' | 'inrun' | 'air' | 'slide' | 'done';
+export type Landing = 'telemark' | 'two-feet' | 'fall';
+
+export interface JumpInput {
+	/** −1 lean back … 1 lean forward */
+	lean: number;
+	/** pressed in this step */
+	action: boolean;
+}
+
+const RAD = Math.PI / 180;
+
+export class Jump {
+	phase: Phase = 'bar';
+	x = 0;
+	y = 0;
+	vx = 0;
+	vy = 0;
+	/** m before the edge, on the inrun */
+	toEdge = 0;
+	/** m/s, along the track or through the air */
+	speed = 0;
+	takeoffSpeed = 0;
+	/** s, pressed too late (+) or too early (−) against the best moment; null: not pressed */
+	popError: number | null = null;
+	/** 0..1 */
+	popQuality = 0;
+	/** s since the take-off was pressed; −1: not yet */
+	popT = -1;
+	airTime = 0;
+	/** ° between the body and the airflow, and how fast it changes */
+	attack = T.startAttack;
+	attackRate = 0;
+	/** tipped over forward: this ends in a fall */
+	lost = false;
+	/** s since the landing was pressed; −1: not yet */
+	landT = -1;
+	landing: Landing | null = null;
+	distance = 0;
+	/** s since the touchdown */
+	slideT = 0;
+	/** mean distance from the best attack angle over the flight (°) */
+	wobble = 0;
+	private wobbleSum = 0;
+	private readonly phases: number[];
+
+	constructor(
+		readonly hill: Hill,
+		/** 0..1, repeatable: the gusts of this jump */
+		random: () => number = Math.random,
+	) {
+		this.phases = [random(), random(), random()].map((r) => r * Math.PI * 2);
+		this.toEdge = hill.spec.inrun;
+		this.onTrack();
+	}
+
+	step(input: JumpInput, dt = DT) {
+		if (this.phase === 'bar') {
+			if (input.action) this.phase = 'inrun';
+		} else if (this.phase === 'inrun') this.stepInrun(input, dt);
+		else if (this.phase === 'air') this.stepAir(input, dt);
+		else if (this.phase === 'slide') this.stepSlide(dt);
+	}
+
+	/** rad below the horizon the jumper is moving */
+	get descent() {
+		return Math.atan2(-this.vy, this.vx);
+	}
+
+	private onTrack() {
+		const p = this.hill.inrun(this.toEdge);
+		this.x = p.x;
+		this.y = p.y;
+		this.vx = Math.cos(p.angle) * this.speed;
+		this.vy = -Math.sin(p.angle) * this.speed;
+		return p;
+	}
+
+	private stepInrun(input: JumpInput, dt: number) {
+		const p = this.hill.inrun(this.toEdge);
+		const v = this.speed;
+		if (input.action && this.popT < 0) {
+			this.popT = 0;
+			this.setPop(T.popLead - this.toEdge / Math.max(v, 1));
+		} else if (this.popT >= 0) this.popT += dt;
+		const press = T.gravity * Math.cos(p.angle) + v * v * p.curve;
+		this.speed += (T.gravity * Math.sin(p.angle) - T.friction * press - T.crouchDrag * v * v) * dt;
+		this.toEdge -= this.speed * dt;
+		if (this.toEdge > 0) {
+			this.onTrack();
+			return;
+		}
+		this.toEdge = 0;
+		this.onTrack();
+		this.takeoffSpeed = this.speed;
+		this.phase = 'air';
+		this.attackRate = T.startRate * (0.65 + 0.35 * this.popQuality);
+		this.pop(T.popMin + (T.popMax - T.popMin) * this.popQuality);
+	}
+
+	private setPop(error: number) {
+		this.popError = error;
+		this.popQuality = Math.exp(-((error / T.popWidth) ** 2));
+	}
+
+	/** push off, square to the table */
+	private pop(v: number) {
+		const a = this.hill.spec.alpha * RAD;
+		this.vx += Math.sin(a) * v;
+		this.vy += Math.cos(a) * v;
+	}
+
+	private stepAir(input: JumpInput, dt: number) {
+		this.airTime += dt;
+		if (this.popT >= 0) this.popT += dt;
+		if (input.action) {
+			if (this.popT < 0 && this.airTime <= T.popGrace) {
+				this.popT = 0;
+				this.setPop(T.popLead + this.airTime);
+				this.pop((T.popMax - T.popMin) * this.popQuality);
+			} else if (this.landT < 0 && this.airTime > 0.5) this.landT = 0;
+		}
+		if (this.landT >= 0) this.landT += dt;
+
+		const [a, b, c] = this.phases as [number, number, number];
+		const t = this.airTime;
+		const gust = Math.sin(t * 2.3 + a) + 0.7 * Math.sin(t * 4.1 + b) + 0.4 * Math.sin(t * 7.3 + c);
+		const acc = T.unstable * (this.attack - T.best) - T.damping * this.attackRate - T.control * input.lean + T.gust * gust * Math.min(1, t);
+		this.attackRate += acc * dt;
+		this.attack += this.attackRate * dt;
+		if (this.attack > 80) {
+			this.attack = 80;
+			this.attackRate = Math.min(0, this.attackRate);
+		}
+		if (this.attack < T.tip) this.lost = true;
+		if (this.lost) this.attack = Math.max(-20, this.attack);
+		if (t > 0.8) this.wobbleSum += Math.abs(this.attack - T.best) * dt;
+
+		const v = Math.hypot(this.vx, this.vy);
+		const { lift, drag } = this.areas();
+		const k = T.air * v;
+		const ax = -k * drag * this.vx - k * lift * this.vy;
+		const ay = -k * drag * this.vy + k * lift * this.vx - T.gravity;
+		this.vx += ax * dt;
+		this.vy += ay * dt;
+		this.x += this.vx * dt;
+		this.y += this.vy * dt;
+		this.speed = Math.hypot(this.vx, this.vy);
+		if (this.y <= this.hill.height(this.x)) this.touchDown();
+	}
+
+	/** lift and drag areas (m²) at this attack angle */
+	areas() {
+		const off = (this.attack - T.best) / (this.attack > T.best ? T.stall - T.best : T.best - T.tip);
+		let lift = T.liftMax * Math.max(0.1, 1 - 0.75 * off * off);
+		let drag = T.dragMin + T.dragRise * Math.max(0, Math.sin(this.attack * RAD)) ** 2;
+		if (this.landT >= 0) {
+			const u = Math.min(1, this.landT / 0.4);
+			lift *= 1 - (1 - T.landLift) * u;
+			drag += (T.landDrag - drag) * u;
+		}
+		return { lift, drag };
+	}
+
+	private touchDown() {
+		const { hill } = this;
+		this.y = hill.height(this.x);
+		this.distance = Math.round(hill.distanceAt(this.x) * 2) / 2;
+		this.wobble = this.wobbleSum / Math.max(0.1, this.airTime - 0.8);
+		const more = Math.max(0, this.distance - hill.spec.hs) * T.pastHs;
+		if (this.lost || this.landT < T.twoFeet + more) this.landing = 'fall';
+		else this.landing = this.landT >= T.telemark + more ? 'telemark' : 'two-feet';
+		const s = hill.slope(this.x);
+		this.speed = Math.max(0, this.vx * Math.cos(s) - this.vy * Math.sin(s));
+		this.phase = 'slide';
+	}
+
+	private stepSlide(dt: number) {
+		this.slideT += dt;
+		const s = this.hill.slope(this.x);
+		const flat = this.x > this.hill.U.x + 10;
+		const grip = this.landing === 'fall' ? 5.5 : flat ? T.brake : 0.4;
+		this.speed += (T.gravity * Math.sin(s) - grip - 0.004 * this.speed ** 2) * dt;
+		if (this.speed <= 0 || this.x > this.hill.end) {
+			this.speed = 0;
+			this.vx = this.vy = 0;
+			// a fall can come to rest on the slope only for a moment: it's over all the same
+			this.phase = 'done';
+			return;
+		}
+		this.vx = Math.cos(s) * this.speed;
+		this.vy = -Math.sin(s) * this.speed;
+		this.x += this.vx * dt;
+		this.y = this.hill.height(this.x);
+	}
+}

@@ -1,0 +1,164 @@
+/**
+ * A jumping hill's longitudinal profile, after the FIS construction norm 2018.
+ * x runs forward and y up from the take-off edge (0, 0); angles are downhill-positive.
+ */
+
+const RAD = Math.PI / 180;
+const STEP = 0.25;
+
+export interface HillSpec {
+	name: string;
+	/** K-point and hill size (m) */
+	k: number;
+	hs: number;
+	/** inrun: length to the start bar (m), its angle, the table's angle and length, the radius between */
+	inrun: number;
+	gamma: number;
+	alpha: number;
+	table: number;
+	r1: number;
+	/** height of the take-off edge over the knoll (m) */
+	s: number;
+	/** height / distance of the K-point */
+	hn: number;
+	/** landing slope at its steepest (P) and at K */
+	betaP: number;
+	betaK: number;
+	/** radius of the landing area, and of the transition at its bottom */
+	rL: number;
+	r2: number;
+	outrun: number;
+	/** what a metre is worth */
+	meterPoints: number;
+}
+
+/**
+ * Published (Wikipedia, skisprungschanzen.com): k, hs, alpha, table, s, betaK; inrun is given as 99 or 108, gamma as
+ * 35 or 35.5. Not published where I looked, so chosen within the norm: r1, hn, betaP, rL, r2, outrun.
+ */
+export const OBERSTDORF: HillSpec = {
+	name: 'Oberstdorf',
+	k: 120,
+	hs: 137,
+	inrun: 99,
+	gamma: 35,
+	alpha: 11,
+	table: 6.5,
+	r1: 105,
+	s: 3.38,
+	hn: 0.575,
+	betaP: 37,
+	betaK: 35.5,
+	rL: 320,
+	r2: 92,
+	outrun: 110,
+	meterPoints: 1.8,
+};
+
+export interface TrackPoint {
+	x: number;
+	y: number;
+	/** rad, downhill-positive */
+	angle: number;
+	/** 1/m, positive where it presses the jumper into the track */
+	curve: number;
+}
+
+export class Hill {
+	readonly K: { x: number; y: number };
+	readonly L: { x: number; y: number };
+	readonly P: { x: number; y: number };
+	readonly U: { x: number; y: number };
+	readonly end: number;
+	/** the inrun is drawn and defined this far above the bar */
+	readonly top: number;
+	private readonly track: TrackPoint[] = [];
+	private readonly center: { x: number; y: number };
+	private readonly knoll: [number, number, number];
+
+	constructor(readonly spec: HillSpec) {
+		const { k, hs, hn, rL, r2 } = spec;
+		const bK = spec.betaK * RAD;
+		const bP = spec.betaP * RAD;
+		const n = k / 1.005 / Math.hypot(1, hn);
+		this.K = { x: n, y: -n * hn };
+		// the landing area: an arc round a centre above it
+		this.center = { x: n + rL * Math.sin(bK), y: this.K.y + rL * Math.cos(bK) };
+		const onArc = (b: number) => ({ x: this.center.x - rL * Math.sin(b), y: this.center.y - rL * Math.cos(b) });
+		this.P = onArc(bP);
+		// L: where the distance from the edge is the hill size
+		let bL = bK;
+		while (distance(onArc(bL)) < hs) bL -= 0.0001;
+		this.L = onArc(bL);
+		this.U = { x: this.L.x + r2 * Math.tan(bL), y: this.L.y - (r2 * Math.tan(bL) ** 2) / 2 };
+		this.end = this.U.x + spec.outrun;
+		// the knoll: a cubic from under the edge to P, meeting the slopes at both ends
+		const s0 = -Math.tan(bP / 6);
+		const d = (this.P.y + spec.s) / this.P.x;
+		const s1 = -Math.tan(bP);
+		this.knoll = [s0, (3 * d - 2 * s0 - s1) / this.P.x, (s0 + s1 - 2 * d) / this.P.x ** 2];
+		this.top = spec.inrun + 12;
+		this.buildInrun();
+	}
+
+	private buildInrun() {
+		const { alpha, gamma, table, r1 } = this.spec;
+		const arc = (gamma - alpha) * RAD * r1;
+		const angleAt = (d: number) => (alpha + (gamma - alpha) * Math.min(1, Math.max(0, (d - table) / arc))) * RAD;
+		let x = 0;
+		let y = 0;
+		for (let d = 0; d <= this.top + STEP; d += STEP) {
+			this.track.push({ x, y, angle: angleAt(d), curve: d > table && d < table + arc ? 1 / r1 : 0 });
+			const a = angleAt(d + STEP / 2);
+			x -= Math.cos(a) * STEP;
+			y += Math.sin(a) * STEP;
+		}
+	}
+
+	/** the inrun `d` m before the take-off edge */
+	inrun(d: number): TrackPoint {
+		const f = Math.min(this.track.length - 1.001, Math.max(0, d / STEP));
+		const i = Math.floor(f);
+		const t = f - i;
+		const a = this.track[i]!;
+		const b = this.track[i + 1]!;
+		const mix = (p: number, q: number) => p + (q - p) * t;
+		return { x: mix(a.x, b.x), y: mix(a.y, b.y), angle: mix(a.angle, b.angle), curve: a.curve };
+	}
+
+	/** the snow under the flight (x >= 0) */
+	height(x: number): number {
+		if (x < 0) return -this.spec.s - x * 0.06;
+		if (x < this.P.x) return -this.spec.s + x * (this.knoll[0] + x * (this.knoll[1] + x * this.knoll[2]));
+		if (x < this.L.x) return this.center.y - Math.sqrt(this.spec.rL ** 2 - (this.center.x - x) ** 2);
+		if (x < this.U.x) return this.U.y + (this.U.x - x) ** 2 / (2 * this.spec.r2);
+		return this.U.y + (x - this.U.x) * 0.02;
+	}
+
+	/** rad, downhill-positive */
+	slope(x: number): number {
+		const e = 0.05;
+		return Math.atan((this.height(Math.max(0, x - e)) - this.height(x + e)) / (x + e - Math.max(0, x - e)));
+	}
+
+	/** the measured distance of a landing at x */
+	distanceAt(x: number): number {
+		return distance({ x, y: this.height(x) });
+	}
+
+	xAt(dist: number): number {
+		let a = 0;
+		let b = this.end;
+		for (let i = 0; i < 40; i++) {
+			const m = (a + b) / 2;
+			if (this.distanceAt(m) < dist) a = m;
+			else b = m;
+		}
+		return a;
+	}
+}
+
+/** the norm's approximation of the length along the hill */
+function distance(p: { x: number; y: number }) {
+	return 1.005 * Math.hypot(p.x, p.y);
+}
