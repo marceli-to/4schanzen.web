@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "api": "php -S 127.0.0.1:5192 -t public",
+    "records": "node tools/records.mjs"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

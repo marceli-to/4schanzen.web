@@ -33,7 +33,8 @@ export class Input {
 		});
 		el.addEventListener('pointermove', (e) => {
 			if (this.drag?.id !== e.pointerId) return;
-			const part = (px: number) => Math.max(-1, Math.min(1, px / 60));
+			// in steps of 0.05: a jump's moves are sent along with a record
+			const part = (px: number) => Math.round(Math.max(-1, Math.min(1, px / 60)) * 20) / 20;
 			this.drag.lean = part(this.drag.y - e.clientY);
 			this.drag.steer = part(e.clientX - this.drag.x);
 		});

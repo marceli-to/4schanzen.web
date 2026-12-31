@@ -57,6 +57,13 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   https://flieg-simi-flieg.kimiyu.ch. Server settings (https, caching, compression, noindex) are in `public/.htaccess`.
 - **It's called «Flieg Simi Flieg»** (Marcel, 2026-12-31): title, description, canonical and OG tags in `index.html`; `favicon.svg` (the .ico and
   `apple-touch-icon.png` are made from it) and `og.jpg` (a picture out of the game, without the hill's name) in `public/`.
+- **The record of everybody** (2026-12-31): `public/api.php` (PHP, SQLite) and `src/records.ts`. No names, no accounts, no addresses stored.
+  Without the server the game goes on with the player's own best. Everything is in `data/` beside the web root (results, the tickets' secret).
+  - Against cheating: a signed ticket per jump (once, an hour, not before the jump can be over), the wind's seed from the server, and the moves
+    are sent along (`src/game/Flight.ts`). The server doesn't jump them again; a perfect robot isn't stopped either.
+  - `npm run records` fetches the ten best over SSH and jumps them again: real or FAKE. `npm run records -- remove <id>` deletes one.
+    After a change to `T`, `W` or the hill, older jumps can't be checked any more (shown as `?`).
+  - Locally: `npm run api` beside `npm run dev`, `npm run records -- --local`. Falls, `?auto` and `?wind` don't count.
 
 ## Next
 
@@ -91,4 +98,5 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **The sun stands ahead and to the right, not where it is in Oberstdorf:** from behind, the landing hill would be in shade.
 - **Production dependency `postprocessing`,** the same version as Line's, for bloom, grading and tone mapping.
 - **Fonts: Inter for text (as Line), Barlow Condensed for the numbers** (Marcel, 2026-12-31), not Line's serif: a sports broadcast, not freeriding.
-- **Plain Vite, TypeScript and three.js, no server** until something needs one.
+- **Plain Vite, TypeScript and three.js; on the server only `api.php`** for the record, no framework.
+- **The all-time record, not a daily one** (Marcel, 2026-12-31). Every result is kept with its time, so a daily best can come later.

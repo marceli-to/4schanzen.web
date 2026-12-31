@@ -1,4 +1,5 @@
-# Deployed with the game (see deploy.sh).
+Use php-fpm php84
+# Deployed with the game (see deploy.sh). The first line is Hostpoint's: the PHP version for api.php.
 
 Options -Indexes
 

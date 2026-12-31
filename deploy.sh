@@ -6,6 +6,7 @@
 #
 # The game is static: it's tested and built here from a clean copy of the last commit, and dist/ is synced to
 # the web root. .htaccess comes from public/; .well-known/ (certificates) on the server is never deleted.
+# The records (data/, made by api.php on the first request) lie beside the web root: a deploy doesn't touch them.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -43,7 +44,7 @@ echo "Testing $REV…"
 (cd "$STAGE" && npm test --silent)
 echo "Building $REV…"
 (cd "$STAGE" && npm run build --silent)
-for f in index.html .htaccess models/character-jumper.glb; do
+for f in index.html .htaccess api.php models/character-jumper.glb; do
 	[[ -f $STAGE/dist/$f ]] || { echo "dist/$f is missing. Check the build."; exit 1; }
 done
 # folders 755, files 644 (macOS ships openrsync, which has no --chmod)
@@ -61,3 +62,5 @@ fi
 code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "https://$SITE/" || true)
 echo "Deployed $REV to https://$SITE (answers: $code)"
 [[ $code == 200 ]] || { echo "That should be 200. Is the certificate there yet?"; exit 1; }
+api=$(curl -s -m 15 -d '{"do":"ticket"}' "https://$SITE/api.php" || true)
+[[ $api == *'"ticket"'* ]] || { echo "But the record's server (api.php) doesn't answer as it should: ${api:0:200}"; exit 1; }

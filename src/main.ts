@@ -2,11 +2,12 @@ import { NoToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, Web
 import { Wind as WindSound } from './audio/wind';
 import { advanceLoop } from './core/loop';
 import { autopilot } from './game/autopilot';
-import { DT, Jump } from './game/Jump';
+import { Flight, rules } from './game/Flight';
+import { DT } from './game/Jump';
 import { scoreJump } from './game/score';
-import { Wind } from './game/Wind';
 import { Input } from './input';
 import { Jumper } from './player/Jumper';
+import { type Ticket, Records } from './records';
 import { World } from './render/World';
 import { Hud } from './ui/Hud';
 import { Hill, OBERSTDORF } from './world/Hill';
@@ -40,7 +41,9 @@ const camera = new PerspectiveCamera(55, 1, 0.3, 12000);
 
 const hill = new Hill(OBERSTDORF);
 const world = new World(renderer, scene, camera, hill, PHONE, params.get('time'));
-const jumper = await Jumper.load();
+const record = new Records();
+// the first ticket while the model loads; the game doesn't wait for a slow server
+const [jumper] = await Promise.all([Jumper.load(), Promise.race([record.fetchTicket(), new Promise((done) => setTimeout(done, 1500))])]);
 scene.add(jumper.root);
 
 const input = new Input(canvas);
@@ -52,10 +55,17 @@ input.onRestart = () => restart();
 // as if the key was pressed: Enter on the button does both, and must count once
 hud.onAgain = () => input.again();
 
-const newJump = () => new Jump(hill, Math.random, new Wind(Math.random, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 }, AUTO || !!WIND || jumps >= TEACH));
 let jumps = Number(localStorage.getItem(JUMPS)) || 0;
 let best = Number(localStorage.getItem(BEST)) || 0;
-let jump = newJump();
+let ticket: Ticket | null = null;
+/** the wind comes from the server with the ticket; without one the jump counts only here */
+function newFlight() {
+	ticket = AUTO || WIND ? null : record.take();
+	const seed = ticket?.seed ?? Math.floor(Math.random() * 2 ** 32);
+	return new Flight(hill, seed, AUTO || !!WIND || jumps >= TEACH, WIND && { along: WIND[0] || 0, side: WIND[1] || 0 });
+}
+let flight!: Flight;
+let jump!: Flight['jump'];
 let shown = false;
 const prev = new Vector3();
 const pos = new Vector3();
@@ -68,7 +78,8 @@ let shake = 0;
 let shakeT = 0;
 
 function restart() {
-	jump = newJump();
+	flight = newFlight();
+	({ jump } = flight);
 	jumper.reset();
 	world.reset();
 	hud.result(null);
@@ -82,12 +93,20 @@ function restart() {
 function finish() {
 	shown = true;
 	if (!AUTO) localStorage.setItem(JUMPS, String(++jumps));
-	const record = !AUTO && jump.landing !== 'fall' && jump.distance > best;
-	if (record) {
+	const counts = !AUTO && jump.landing !== 'fall';
+	const own = counts && jump.distance > best;
+	if (own) {
 		best = jump.distance;
 		localStorage.setItem(BEST, String(best));
 	}
-	hud.result(jump, scoreJump(jump), best, record);
+	hud.result(jump, scoreJump(jump), best, own);
+	hud.record(record.best);
+	if (!counts || !ticket) return;
+	const { jump: sent } = flight;
+	void record.send(ticket, jump.distance, flight.tape, rules(hill)).then((isRecord) => {
+		// still the same jump's card
+		if (jump === sent) hud.record(record.best, isRecord);
+	});
 }
 
 function follow(dt: number) {
@@ -172,7 +191,7 @@ function frame(now: number) {
 	if (!steps && keys.action) input.again();
 	for (let i = 0; i < steps; i++) {
 		prev.set(jump.side, jump.y, -jump.x);
-		jump.step(AUTO ? autopilot(jump, FALL ? { land: 0, tip: FALL === 'forward' } : {}) : keys, DT);
+		flight.step(AUTO ? autopilot(jump, FALL ? { land: 0, tip: FALL === 'forward' } : {}) : keys);
 		keys.action = false;
 	}
 	if (jump.phase === 'done' && !shown) finish();

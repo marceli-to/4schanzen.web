@@ -120,8 +120,8 @@ export class Hud {
 		style.setProperty('--r', `${r.toFixed(1)}px`);
 	}
 
-	/** the distance, how the jump went, the points as a sum; best: m, 0 if there's none; record: this jump is it */
-	result(j: Jump | null, score?: Score, best = 0, record = false) {
+	/** the distance, how the jump went, the points as a sum; best: the player's own (m), 0 if there's none; own: this jump is it */
+	result(j: Jump | null, score?: Score, best = 0, own = false) {
 		const el = $('result');
 		el.hidden = !j;
 		if (!j || !score) return;
@@ -130,11 +130,12 @@ export class Hud {
 		const marks = score.marks.map((m, i) => (out.includes(i) ? `<s>${num(m)}</s>` : `<span>${num(m)}</span>`)).join(' ');
 		const pop = popText(j);
 		el.innerHTML = `
-			<h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1>
-			${best ? `<p class="best${record ? ' good' : ''}">${record ? 'Neue Bestweite' : `Bestweite ${num(best)} m`}</p>` : ''}
+			<header><h1 class="big"><b>${num(score.distance)}</b> <span>m</span></h1><p id="news">${own ? 'Neue Bestweite' : ''}</p></header>
 			<dl class="facts">
 				<div><dt>Absprung</dt><dd class="${pop === 'perfekt' ? 'good' : ''}">${pop}</dd></div>
 				<div><dt>Landung</dt><dd class="${j.landing === 'telemark' ? 'good' : j.landing === 'fall' ? 'bad' : ''}">${LANDINGS[j.landing!]}</dd></div>
+				<div><dt>Deine Bestweite</dt><dd class="${own ? 'good' : ''}">${best ? `${num(best)} m` : '–'}</dd></div>
+				<div id="record" hidden><dt>Rekord</dt><dd></dd></div>
 			</dl>
 			<dl class="sum">
 				<div><dt>Weite</dt><dd>${num(score.distancePoints)}</dd></div>
@@ -142,6 +143,17 @@ export class Hud {
 				<div class="total"><dt>Punkte</dt><dd>${num(score.total)}</dd></div>
 			</dl>
 			<button type="button">Nochmals${this.touch ? '' : ' <kbd>Leertaste</kbd>'}</button>`;
+	}
+
+	/** the best of everybody (m; null: not known), on the result card */
+	record(best: number | null, isNew = false) {
+		const el = document.getElementById('record');
+		if (!el) return;
+		el.hidden = best === null;
+		const value = el.querySelector('dd')!;
+		value.textContent = best === null ? '' : `${num(best)} m`;
+		value.classList.toggle('good', isNew);
+		if (isNew) $('news').textContent = 'Neuer Rekord!';
 	}
 }
 
