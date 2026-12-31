@@ -70,3 +70,4 @@ navy line along the middle.
 
 **Accept it if:** the sides are straight and there's no heel piece. The picture will probably be too stubby; that's
 fine, the real sizes are in the brief.
+ 
