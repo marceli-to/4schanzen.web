@@ -15,7 +15,7 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
   - `src/world/Land.ts` the land round the hill (made up, not a survey), `src/render/World.ts` puts it all together.
   - Steady 60 fps on an M4 Max. Not measured on a phone or an older computer.
 - **The Schattenbergschanze is modelled in code** (2026-12-31), after photos: `src/render/Inrun.ts` (inrun, take-off, pier),
-  `src/render/Schattenberg.ts` (towers, lift, masts, stands), `src/render/build.ts` (shapes), `src/render/surfaces.ts` (planks, concrete, glass), `src/world/stands.ts` (where the rows are). What's there and what isn't: `art/SCHATTENBERG.md`.
+  `src/render/Schattenberg.ts` (towers, lift, masts, stands), `src/render/build.ts` (shapes), `src/render/surfaces.ts` (planks, concrete, glass), `src/world/stands.ts` (the U-shaped stadium: where the rows are). What's there and what isn't: `art/SCHATTENBERG.md`.
   `?look=x,y,z,x,y,z` puts the camera anywhere (from, to).
 - **Help in the air** (2026-12-31): the needle goes the way of the key, the hint says which way to lean and when to land, all of it
   right by the jumper. At the end the camera

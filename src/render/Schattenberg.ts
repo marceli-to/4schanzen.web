@@ -2,7 +2,7 @@ import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpac
 import { patchAtmosphere } from '../line/render/Atmosphere';
 import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
-import { LOW, ROW, wayRound } from '../world/stands';
+import { AISLE, LOW, ROW, wayRound } from '../world/stands';
 import { type At, Builder, round, sheet } from './build';
 import { range } from './Land';
 import { surface } from './surfaces';
@@ -164,43 +164,54 @@ export function buildSchattenberg(hill: Hill) {
 	return group;
 }
 
-/** the stands: steps all round, the big one behind on the right, a board with a white edge in front of each */
+/** the stands: two tiers of steps all the way round, a board with a white edge in front of each, stairs, a rail on top */
 function stadium(b: Builder, hill: Hill) {
 	const way = wayRound(hill);
-	const all = range(0, way.length, 3);
-	const tiers = (ss: number[], from: number, to: (s: number) => number) => {
-		const rows = Math.max(...ss.map(to)) - from;
+	const n = Math.round(way.length / 1.5);
+	const all = range(0, n, 1).map((i) => (i / n) * way.length);
+	const concrete = surface('concrete', 0xd2d3d2);
+	const seats = surface('plain', 0x7d8b9c);
+	const steel = surface('plain', 0x87929d, 0.45);
+	const up = (row: number) => ROW.first + row * ROW.rise;
+	const tier = (m: typeof seats, from: number, to: (s: number) => number) => {
+		const rows = Math.max(...all.map(to)) - from;
 		// front, then a riser and a tread for every row, then down at the back
-		return sharp(sheet(ss, range(0, rows * 2 + 1, 1), (s, c) => {
-			const row = Math.min(from + Math.ceil(c / 2), to(s));
-			const p = way.at(s, row * ROW.deep);
-			const back = c === rows * 2 + 1;
-			const up = Math.min(from + Math.floor((c - 1) / 2), to(s) - 1);
-			return [p.side, back || c === 0 ? ground(hill, p.x, p.side) - 0.3 : p.y + ROW.first + up * ROW.rise, -p.x];
-		}));
+		b.add(m, sharp(sheet(all, range(0, rows * 2 + 1, 1), (s, c) => {
+			const p = way.at(s, Math.min(from + Math.ceil(c / 2), to(s)) * ROW.deep);
+			const wall = c === rows * 2 + 1 || c === 0;
+			return [p.side, wall ? ground(hill, p.x, p.side) - 0.3 : p.y + up(Math.min(from + Math.floor((c - 1) / 2), to(s) - 1)), -p.x];
+		})));
+		// closed at the U's two ends
+		for (const s of [0, way.length])
+			b.add(concrete, sheet(range(from, to(s), 1), [0, 1], (row, v) => {
+				const p = way.at(s, row * ROW.deep);
+				return [p.side, v ? p.y + up(Math.max(from, row - 1)) : ground(hill, p.x, p.side) - 0.3, -p.x];
+			}));
 	};
-	b.add(surface('concrete', 0xd2d3d2), tiers(all, 0, () => LOW));
-	const big = all.filter((s) => s >= way.high[0] && s <= way.high[1]);
-	b.add(surface('plain', 0x949da8), tiers(big, LOW, way.rows));
-	const red = surface('plain', 0xc8352c);
-	const board = (ss: number[], y: number, h: number, o: number) => {
-		b.add(red, sheet(ss, [0, h], (s, u) => {
+	tier(concrete, 0, () => LOW);
+	tier(seats, LOW, way.rows);
+	const board = (y: number, h: number, o: number) => {
+		b.add(surface('plain', 0xc8352c), sheet(all, [0, h], (s, u) => {
 			const p = way.at(s, o);
 			return [p.side, p.y + y + u, -p.x];
 		}));
-		b.tube(surface('plain', 0xf2f4f7), 0.07, ss.map((s): At => {
+		b.tube(surface('plain', 0xf2f4f7), 0.07, all.map((s): At => {
 			const p = way.at(s, o);
 			return [p.side, p.y + y + h, p.x];
 		}), 6);
 	};
-	board(all, 0, 1, -0.5);
-	board(big, ROW.first + LOW * ROW.rise - 0.3, 1.1, LOW * ROW.deep - 0.05);
-	// a railing along the top of the low stand on the left, and round the end
-	const steel = surface('plain', 0x87929d, 0.45);
-	const rest = all.filter((s) => s >= way.high[1] + 6);
-	b.railing(steel, rest.map((s): At => {
-		const p = way.at(s, LOW * ROW.deep);
-		return [p.side, p.y + ROW.first + (LOW - 1) * ROW.rise, p.x];
+	board(0, 1, -0.5);
+	board(up(LOW) - 0.6, 1.2, LOW * ROW.deep - 0.05);
+	// the stairs lie on the steps, light against the seats
+	const stair = surface('plain', 0xe3e7ec);
+	for (let s = AISLE.every; s < way.length - 5; s += AISLE.every)
+		b.add(stair, sharp(sheet([s - AISLE.wide / 2, s + AISLE.wide / 2], range(0, way.rows(s) * 2 - 1, 1), (t, c) => {
+			const p = way.at(t, Math.ceil(c / 2) * ROW.deep - 0.03);
+			return [p.side, p.y + up(Math.floor(c / 2)) + 0.03, -p.x];
+		})));
+	b.railing(steel, all.map((s): At => {
+		const p = way.at(s, way.rows(s) * ROW.deep - 0.1);
+		return [p.side, p.y + up(way.rows(s) - 1), p.x];
 	}));
 }
 

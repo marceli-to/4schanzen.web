@@ -1,4 +1,4 @@
-import { Group, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
 import { render as R } from '../line/config';
 import { atmo } from '../line/render/Atmosphere';
 import { View } from '../line/render/CulledMesh';
@@ -15,8 +15,8 @@ import { Crowd } from './Crowd';
 import { Forest } from './Forest';
 import { buildHill } from './HillView';
 import { buildLand } from './Land';
+import { buildNets } from './Nets';
 import { buildSchattenberg } from './Schattenberg';
-import { buildVillage } from './Village';
 
 const SNOW: Weights = [1, 0, 0, 0];
 const RIGHT = new Vector3(1, 0, 0);
@@ -49,9 +49,8 @@ export class World {
 		this.sky.apply(this.palette);
 		this.forest = new Forest(hill, phone ? 'medium' : 'high');
 		this.crowd = new Crowd(hill, phone ? 0.5 : 1);
-		const village = new Group();
-		void buildVillage(hill).then((g) => village.add(g));
-		scene.add(buildLand(hill), buildHill(hill), buildSchattenberg(hill), this.forest.group, this.crowd.group, village);
+		void buildNets(hill).then((g) => scene.add(g));
+		scene.add(buildLand(hill), buildHill(hill), buildSchattenberg(hill), this.forest.group, this.crowd.group);
 		this.particles = new Particles(scene);
 		this.particles.quality = phone ? 0.6 : 1;
 		this.particles.setAmbient(SNOW, 0, 0);

@@ -29,16 +29,12 @@ export function ground(hill: Hill, x: number, side: number) {
 	return y + (1 - flat) * (380 + 1500 * ridged(noise, side / 2300 + 4, x / 2300, 5));
 }
 
-/** where the village stands, in the valley */
-export const inVillage = (hill: Hill, x: number, side: number) => x > hill.end + 110 && x < hill.end + 620 && Math.abs(side) < 330;
-
 /** 0..1: how much of a wood it is here */
 export function forest(hill: Hill, x: number, side: number, y: number) {
 	const out = Math.abs(side) - halfWidth(hill, x);
-	const valley = smoothstep(hill.K.x, hill.U.x + 30, x) * (1 - smoothstep(250, 700, Math.abs(side)));
-	const clear = 16 + 40 * smoothstep(hill.K.x, hill.U.x, x) * (1 - smoothstep(hill.end + 60, hill.end + 100, x));
-	if ((x > -125 && out < clear) || inVillage(hill, x, side)) return 0;
+	const clear = 16 + 40 * smoothstep(hill.K.x, hill.U.x, x);
+	if (x > -125 && beyond(hill, x, Math.max(0, out)) < clear) return 0;
 	const patch = fbm(noise, side / 210 + 9, x / 210, 3);
 	const line = 1 - smoothstep(560, 760, y + 90 * patch);
-	return smoothstep(-0.12, 0.12, patch + 0.55 - 0.75 * valley) * line;
+	return smoothstep(-0.12, 0.12, patch + 0.55) * line;
 }

@@ -4,7 +4,7 @@ import { patchAtmosphere } from '../line/render/Atmosphere';
 import { loadSpectators, SPECTATOR_KINDS } from '../line/render/Spectators';
 import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
-import { wayRound } from '../world/stands';
+import { AISLE, ROW, wayRound } from '../world/stands';
 
 /** the crowd and the flags, after Line's Venue.ts: people in the stands and along the lower landing hill */
 
@@ -54,13 +54,15 @@ export class Crowd {
 		// towards the hill, up to the jumper
 		const facing = (x: number, side: number) => Math.atan2(-side, Math.max(12, x - hill.K.x + 30));
 		const way = wayRound(hill);
-		for (let s = 1; s < way.length - 1; s += 0.75)
+		for (let s = 1; s < way.length - 1; s += 0.75) {
+			if (s > AISLE.every / 2 && Math.abs(s - Math.round(s / AISLE.every) * AISLE.every) < AISLE.wide / 2 + 0.4) continue;
 			for (let row = 0; row < way.rows(s); row++) {
 				// in loose groups, with gaps
-				if (rnd() > share * (0.36 + 0.3 * Math.sin(s * 0.31 + row * 0.5) * Math.sin(s * 0.083))) continue;
+				if (rnd() > share * (0.55 + 0.3 * Math.sin(s * 0.31 + row * 0.5) * Math.sin(s * 0.083))) continue;
 				const p = way.seat(s + rnd() * 0.3, row);
 				add(new Vector3(p.side, p.y, -p.x), facing(p.x, p.side));
 			}
+		}
 		// and some beside the landing hill
 		for (const side of [-1, 1])
 			for (let x = hill.K.x - 12; x < hill.L.x + 10; x += 0.85) {
@@ -89,8 +91,17 @@ export class Crowd {
 	}
 
 	private flags(hill: Hill) {
-		const spots: [number, number][] = [];
-		for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.L.x + 10; x += 14) spots.push([x, side * (halfWidth(hill, x) + 1.6)]);
+		const spots: [number, number, number][] = [];
+		for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.L.x + 10; x += 14) {
+			const at = side * (halfWidth(hill, x) + 1.6);
+			spots.push([x, at, ground(hill, x, at) - 0.1]);
+		}
+		// and all round the top of the stadium
+		const way = wayRound(hill);
+		for (let s = 4; s < way.length; s += 12) {
+			const p = way.at(s, way.rows(s) * ROW.deep - 0.1);
+			spots.push([p.x, p.side, p.y + ROW.first + (way.rows(s) - 1) * ROW.rise]);
+		}
 		const flag = new PlaneGeometry(0.62, 2.1, 5, 8).translate(0.31, 2.2, 0);
 		const pole = new CylinderGeometry(0.025, 0.035, 3.4, 5).translate(0, 1.7, 0);
 		const cloth = patchAtmosphere(new MeshStandardMaterial({ roughness: 0.8, side: DoubleSide, flatShading: true }), (shader) => {
@@ -109,9 +120,9 @@ export class Crowd {
 		const flags = new InstancedMesh(flag, cloth, spots.length);
 		const poles = new InstancedMesh(pole, patchAtmosphere(new MeshStandardMaterial({ color: 0x2b2d36, roughness: 0.6 }), undefined, 'plain'), spots.length);
 		const colors = [0xf2f2ee, 0x3b6fae, 0xd8342a].map((c) => new Color(c));
-		spots.forEach(([x, side], i) => {
+		spots.forEach(([x, side, y], i) => {
 			q.setFromAxisAngle(Y, Math.sin(i) * 0.3 + (side > 0 ? 0 : Math.PI));
-			m.compose(p.set(side, ground(hill, x, side) - 0.1, -x), q, s.setScalar(1));
+			m.compose(p.set(side, y, -x), q, s.setScalar(1));
 			flags.setMatrixAt(i, m);
 			poles.setMatrixAt(i, m);
 			flags.setColorAt(i, colors[i % 3]!);
