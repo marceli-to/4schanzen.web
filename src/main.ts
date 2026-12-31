@@ -185,7 +185,9 @@ function frame(now: number) {
 	}
 	follow(dt);
 	camera.updateMatrixWorld();
-	look.set(0, 0.8, 0).add(pos);
+	// the body as it's seen, not the boots
+	if (jump.phase === 'air') jumper.center(look).y -= 0.1;
+	else look.set(0, 0.8, 0).add(pos);
 	const reach = (1.35 * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * look.distanceTo(camera.position));
 	look.project(camera);
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);

@@ -46,7 +46,10 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
 - **The HUD is glass** (2026-12-31): `src/ui/Hud.ts`, `src/style.css`, after Line's (glass, pills, key caps, text shadow), but darker
   (60 % shade, Line's has 32 %), because white type has to stand on bright snow. Blurred only where it stands still.
   - Speed without a box; after the landing the distance takes its place, until the result card has it.
-  - In the air two curved gauges by the jumper (`Gauge`): lean beside them, tilt under the skis. `hintFor` says what to do, the key as a cap.
+  - In the air two curved gauges on one circle round the jumper's body (`#ring`, `Gauge`): lean on the right, tilt at the bottom; metres above,
+    hint below. Once the landing is pressed the lean fades out, the tilt stays (a slant still costs the telemark). `hintFor` says what to do.
+  - The landing's moment is shown where the eyes are: a white ring closes round the jumper in the last 0.9 s (`CLOSING`, `Jump.landIn`)
+    and is green when it's time. With reduced motion it doesn't close, only turns green.
   - The result has a real button (`onAgain`); on a phone the card is low, clear of the jumper, fallen or not.
   - Checked at 1280 and 360 px in headless Chrome, not on a real phone.
 

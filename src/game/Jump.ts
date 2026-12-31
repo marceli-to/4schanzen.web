@@ -297,6 +297,19 @@ export class Jump {
 		return this.landsWithin(t);
 	}
 
+	/** s until `landNow`, at most `most` */
+	landIn(most: number) {
+		if (this.landNow()) return 0;
+		if (this.phase !== 'air' || this.landT >= 0 || !this.landNow(0.5 + most)) return most;
+		let [a, b] = [0, most];
+		for (let i = 0; i < 10; i++) {
+			const mid = (a + b) / 2;
+			if (this.landNow(0.5 + mid)) b = mid;
+			else a = mid;
+		}
+		return b;
+	}
+
 	/** which way to lean: 1 forward, −1 back, 0 it's good; looks a moment ahead */
 	get advice(): -1 | 0 | 1 {
 		const off = this.attack + this.attackRate * 0.25 - T.best;

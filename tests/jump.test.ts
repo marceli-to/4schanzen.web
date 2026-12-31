@@ -141,6 +141,25 @@ test('a good take-off carries up from the hill, a missed one stays low', () => {
 	expect(highest(0.2)).toBeLessThan(5);
 });
 
+test('the time left until the landing runs down to its moment', () => {
+	const j = new Jump(hill, seeded(7), calm);
+	let was = 1;
+	let steps = 0;
+	while (!j.landNow()) {
+		j.step(autopilot(j, { land: 0 }), DT);
+		const left = j.landIn(1);
+		if (was < 1) {
+			// evenly, never back out by more than a hair
+			expect(left).toBeLessThan(was + 0.01);
+			steps++;
+		}
+		was = left;
+	}
+	expect(was).toBe(0);
+	expect(steps * DT).toBeGreaterThan(0.6);
+	expect(steps * DT).toBeLessThan(1.4);
+});
+
 test('leaning too far forward is caught with a short press back', () => {
 	const j = new Jump(hill, () => 0.5, calm);
 	while (j.phase !== 'air' || j.airTime < 0.8) j.step(autopilot(j), DT);

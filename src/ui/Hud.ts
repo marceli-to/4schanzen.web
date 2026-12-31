@@ -15,8 +15,12 @@ const across = (deg: number) => Math.min(100, Math.max(0, 50 + (deg / TILT) * 50
 const LANDINGS = { telemark: 'Telemark', 'two-feet': 'Beidbeinig', fall: 'Sturz' };
 /** ° round the best angle that count as good */
 const GOOD = 6;
+/** both gauges lie on one circle round the jumper; its radius in #ring's units */
+const RING = 104;
+/** s before the landing is to be pressed its ring starts to close */
+const CLOSING = 0.9;
 
-/** a curved bar with a green zone and a marker, drawn round 0,0 (the viewBox in index.html shows the part it needs) */
+/** a curved bar with a green zone and a marker, drawn round 0,0 (the jumper's middle, in #ring) */
 class Gauge {
 	private marker: SVGGElement;
 
@@ -53,8 +57,8 @@ export class Hud {
 	teach = true;
 	/** the result's button */
 	onAgain: () => void = () => {};
-	private lean = new Gauge($('lean'), 96, 0, 1, 76, at(T.best - GOOD), at(T.best + GOOD));
-	private tilt = new Gauge($('tilt'), 120, 90, -1, 48, across(-GOOD), across(GOOD));
+	private lean = new Gauge($('lean'), RING, 0, 1, 66, at(T.best - GOOD), at(T.best + GOOD));
+	private tilt = new Gauge($('tilt'), RING, 90, -1, 48, across(-GOOD), across(GOOD));
 	private said = '';
 
 	constructor() {
@@ -69,14 +73,20 @@ export class Hud {
 		$('speed-line').hidden = j.phase === 'done';
 		$('speed').textContent = j.landing ? num(j.distance) : String(Math.round(j.speed * 3.6));
 		$('unit').textContent = j.landing ? 'm' : 'km/h';
-		$('lean').toggleAttribute('hidden', !air);
-		$('tilt').toggleAttribute('hidden', !air);
+		$('ring').toggleAttribute('hidden', !air);
 		$('flown').hidden = !air;
 		if (air) {
 			$('metres').textContent = String(Math.round(Math.max(0, j.hill.distanceAt(j.x))));
 			this.lean.set(at(j.attack), Math.abs(j.attack - T.best) <= GOOD);
 			this.tilt.set(across(j.tilt), Math.abs(j.tilt) <= GOOD);
 		}
+		// the landing: a ring closes round the jumper, where the eyes are, and is green when it's time
+		const left = air ? j.landIn(CLOSING) / CLOSING : 1;
+		const { classList, style } = $('ring');
+		classList.toggle('closing', left > 0 && left < 1);
+		classList.toggle('now', left === 0);
+		classList.toggle('pressed', j.landT >= 0);
+		style.setProperty('--left', left.toFixed(3));
 		this.wind(j);
 		$('hint').classList.toggle('air', air);
 		$('hint').classList.toggle('now', j.landNow());
