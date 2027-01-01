@@ -1,4 +1,4 @@
-import { IcosahedronGeometry, type MeshStandardMaterial } from 'three';
+import type { MeshStandardMaterial } from 'three';
 import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
 import { wayRound } from '../world/stands';
@@ -59,34 +59,11 @@ function startHouse(b: Builder, hill: Hill) {
 	for (const s of [-wide - 1.2, wide + 1.2]) b.box(pale, [0.1, 0.45, x1 - x0 + 2.4], [s, roof(s) + 0.22, (x0 + x1) / 2]);
 	b.railing(steel, [[-wide + 0.1, floor, x1 - 0.1], [wide - 0.1, floor, x1 - 0.1]]);
 
-	// the rock the snow doesn't hold on, beside the inrun
-	const rock = surface('plain', 0x6f6a66);
-	for (const side of [-1, 1])
-		range(-112, -22, 7.5).forEach((x, i) => {
-			const h = 3.4 + 1.6 * Math.sin(i * 2.3 + side);
-			const s = side * (16.5 + 1.2 * Math.sin(i * 1.7 + side * 2));
-			b.add(rock, boulder(i * 2 + side).scale(2.3, h * 0.75, 4.6).translate(s, ground(hill, x, s), -x));
-		});
-
 	const sign = lettering('VIKERSUND');
 	sign.scale.setScalar(0.42);
 	sign.position.set(0, floor - 0.36, -(x1 + 0.08));
 	sign.rotation.set(0, Math.PI, 0);
 	return sign;
-}
-
-/** a rough lump about 2 m across, its faces flat; another one for every seed */
-function boulder(seed: number) {
-	const g = new IcosahedronGeometry(1, 2);
-	const p = g.getAttribute('position');
-	for (let i = 0; i < p.count; i++) {
-		const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-		// by the place, so the faces stay joined
-		const k = 1 + 0.16 * Math.sin(x * 3.1 + seed * 1.7) * Math.cos(z * 2.7 + seed) + 0.1 * Math.sin(y * 6.3 + x * 4.9 + seed * 2.9) + 0.07 * Math.sin(z * 9.1 - y * 7.7 + seed);
-		p.setXYZ(i, x * k, y * k, z * k);
-	}
-	g.computeVertexNormals();
-	return g;
 }
 
 /** dark boards along both sides of the landing hill, from the knoll into the arena, with a light edge */

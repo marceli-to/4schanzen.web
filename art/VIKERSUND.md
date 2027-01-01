@@ -12,4 +12,4 @@ Sides as the jumper sees them, looking down (most photos are from below, there i
 - **Right:** green nets along the knoll, brown timber houses further down.
 - **Bottom:** a round wall of brown boards, the crowd stands on a bank behind it. Low wooded hills, no Alps.
 
-Not built: the smaller hills beside it (K 15 to HS 117), the big sign at the entrance, any sponsors.
+Not built: the rocks beside the inrun (taken out again, Marcel 2027-01-01), the smaller hills beside it (K 15 to HS 117), the big sign at the entrance, any sponsors.

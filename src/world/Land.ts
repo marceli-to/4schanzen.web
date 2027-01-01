@@ -23,9 +23,9 @@ export function ground(hill: Hill, x: number, side: number) {
 	const top = hill.height(0) + (rises ? (own - hill.height(0)) * 0.8 : 0);
 	const wide = top + (hill.U.y - top) * smoothstep(-80, 420, x);
 	let y = own + (wide - own) * smoothstep(60, 600, out);
-	y += (Math.min(out, 6) * 0.35 + Math.max(0, Math.min(out, 60) - 6) * 0.12) * (1 - smoothstep(hill.end, hill.end + 70, x));
-	// and it's cut into it, with a bank on both sides
-	if (rises) y += 5 * smoothstep(0, 12, out) * smoothstep(0, 30, -x);
+	y += (Math.min(out, 6) * (rises ? 0.12 : 0.35) + Math.max(0, Math.min(out, 60) - 6) * 0.12) * (1 - smoothstep(hill.end, hill.end + 70, x));
+	// and it's cut into it, with a bank on both sides; a steeper one shows bare rock
+	if (rises) y += 1.5 * smoothstep(0, 24, out) * smoothstep(0, 30, -x);
 	const d = beyond(hill, x, out);
 	if (d < 12) return y;
 	y += smoothstep(12, 140, d) * 9 * fbm(noise, side / 130, x / 130, 3);
