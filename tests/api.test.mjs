@@ -18,8 +18,8 @@ describe.skipIf(!php)('the record on the server', () => {
 	};
 	const moves = [[1200, 0, 0, 0], [1, 0, 0, 1]];
 	/** a ticket as the server gives it, handed out `ago` seconds ago */
-	const ticket = (ago = 60, id = Math.random().toString(16).slice(2, 18).padEnd(16, '0')) => {
-		const what = `${id}.12345.${Math.floor(Date.now() / 1000) - ago}`;
+	const ticket = (ago = 60, hill = '', id = Math.random().toString(16).slice(2, 18).padEnd(16, '0')) => {
+		const what = `${id}.12345.${Math.floor(Date.now() / 1000) - ago}${hill && `.${hill}`}`;
 		return `${what}.${createHmac('sha256', readFileSync(join(data, 'secret'), 'utf8')).update(what).digest('hex')}`;
 	};
 	const result = (over = {}) => post({ do: 'result', ticket: ticket(), distance: 120.5, across: true, moves, rules: '0123abcd', ...over });
@@ -47,6 +47,18 @@ describe.skipIf(!php)('the record on the server', () => {
 		expect(await result()).toMatchObject({ isRecord: false });
 		expect(await result({ distance: 131 })).toEqual({ status: 200, record: 131, isRecord: true });
 		expect((await post({ do: 'ticket' })).record).toBe(131);
+	});
+	test('every hill has its own record', async () => {
+		const far = { ticket: ticket(60, 'vikersund'), distance: 231.5 };
+		expect((await post({ do: 'ticket', hill: 'vikersund' })).record).toBe(null);
+		expect(await result(far)).toEqual({ status: 200, record: 231.5, isRecord: true });
+		expect((await post({ do: 'ticket', hill: 'vikersund' })).record).toBe(231.5);
+		expect((await post({ do: 'ticket', hill: 'oberstdorf' })).record).toBe(131);
+		// too far for the one, or for both; no such hill; the ticket is for another one
+		expect((await result({ ticket: ticket(60, 'oberstdorf'), distance: 231.5 })).status).toBe(422);
+		expect((await result({ ticket: ticket(60, 'vikersund'), distance: 280 })).status).toBe(422);
+		expect((await post({ do: 'ticket', hill: 'planica' })).status).toBe(400);
+		expect((await result({ ticket: ticket(60, 'oberstdorf').replace('oberstdorf', 'vikersund') })).status).toBe(403);
 	});
 	test('a ticket counts once', async () => {
 		const once = ticket();
@@ -81,4 +93,29 @@ describe.skipIf(!php)('the record on the server', () => {
 		expect((await post('x'.repeat(70000), true)).status).toBe(400);
 		expect((await post({ do: 'ticket' })).record).toBe(131);
 	});
+});
+
+test.skipIf(!php)('results from before there was a second hill stay, as Oberstdorf\'s', async () => {
+	const data = mkdtempSync(join(tmpdir(), 'simi-'));
+	// the table as it was
+	const old = `$db = new PDO('sqlite:' . $argv[1]);
+		$db->exec('CREATE TABLE results (id INTEGER PRIMARY KEY, ticket TEXT NOT NULL UNIQUE, distance REAL NOT NULL, seed INTEGER NOT NULL, across INTEGER NOT NULL, moves TEXT, rules TEXT NOT NULL, created_at INTEGER NOT NULL)');
+		$db->exec("INSERT INTO results (ticket, distance, seed, across, moves, rules, created_at) VALUES ('a', 141.5, 1, 1, '[]', '0123abcd', 1), ('b', 120, 2, 1, '[]', '0123abcd', 2)");`;
+	expect(spawnSync('php', ['-r', old, join(data, 'results.sqlite')]).status).toBe(0);
+	const list = () => JSON.parse(spawnSync('php', ['tools/records.php', join(data, 'results.sqlite'), 'list'], { encoding: 'utf8' }).stdout);
+	const before = list();
+	expect(before.map((r) => [r.distance, r.hill])).toEqual([[141.5, 'oberstdorf'], [120, 'oberstdorf']]);
+	const server = spawn('php', ['-S', `127.0.0.1:${PORT + 1}`, '-t', 'public'], { env: { ...process.env, SIMI_DATA: data, PHP_CLI_SERVER_WORKERS: '4' }, stdio: 'ignore', detached: true });
+	try {
+		const ask = (hill) => fetch(`http://127.0.0.1:${PORT + 1}/api.php`, { method: 'POST', body: JSON.stringify({ do: 'ticket', hill }) }).then((r) => r.json());
+		for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${PORT + 1}/favicon.svg`).then(() => true, () => false)); i++) await new Promise((done) => setTimeout(done, 50));
+		// all at once: only one of them may change the table
+		const all = await Promise.all(Array.from({ length: 12 }, (_, i) => ask(i % 2 ? 'vikersund' : 'oberstdorf')));
+		expect(all.map((a) => a.record)).toEqual(all.map((_, i) => (i % 2 ? null : 141.5)));
+		expect(list()).toEqual(before);
+	} finally {
+		// its workers too: they'd keep the port, and answer the next run
+		process.kill(-server.pid);
+		rmSync(data, { recursive: true });
+	}
 });

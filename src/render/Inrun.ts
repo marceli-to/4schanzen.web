@@ -47,7 +47,8 @@ export function buildInrun(b: Builder, hill: Hill) {
 	};
 	/** the walls rise from the edge */
 	const wall = (d: number) => 0.12 + 0.85 * smoothstep(0.5, 16, d);
-	const deep = (d: number) => 0.5 + 0.9 * smoothstep(2, 26, d) + 1.1 * Math.exp(-(((d - PIER) / 13) ** 2));
+	const { onGround } = hill.site;
+	const deep = (d: number) => onGround ? 0.5 + 0.7 * smoothstep(2, 26, d) : 0.5 + 0.9 * smoothstep(2, 26, d) + 1.1 * Math.exp(-(((d - PIER) / 13) ** 2));
 
 	// the snow, a little hollow, higher at its sides; the two grooves
 	run(snow, () => [[-HALF, 0.1], [-1.2, 0.02], [-0.45, 0], [-0.24, 0], [0.24, 0], [0.45, 0], [1.2, 0.02], [HALF, 0.1]]);
@@ -95,6 +96,11 @@ export function buildInrun(b: Builder, hill: Hill) {
 		b.bar(steel, 0.05, on(hill.spec.inrun - 3, s * 1.5, 0.12), on(top - 1, s * 1.5, 0.12));
 	}
 
+	table(b, hill);
+	// on a hillside there's no tower: what stands at the top is the hill's own (Vikersund.ts)
+	if (onGround) return;
+	pier(b, hill, deep);
+
 	// the start house: a shell of sheet metal over the end, open to the front, its roof leaning like the track
 	const house = (d: number, up: number): [number, number] => {
 		const [, y, x] = on(d, 0, up);
@@ -118,9 +124,6 @@ export function buildInrun(b: Builder, hill: Hill) {
 		b.bar(tube, 0.055, [s, y, x], [s, y + 8, x], 8);
 		b.add(surface('plain', c), sheet(range(0, 1, 0.1), range(0, 1, 0.1), (u, v) => [s + 0.12 * Math.sin(u * 5 + v * 2) * u, y + 7.8 - v * 3.2 - u * u * 0.4, -(x + u * 1.2 * (1 - 0.25 * v))]));
 	}
-
-	pier(b, hill, deep);
-	table(b, hill);
 }
 
 /** two slabs, spreading towards the ground, with a head that takes the inrun's slope */
@@ -147,7 +150,7 @@ function table(b: Builder, hill: Hill) {
 	const snow = surface('plain', 0xe9eef6);
 	for (const e of [-1, 1])
 		b.add(snow, sheet(range(-15, -0.6, 0.6), range(0, 1, 0.125), (x, u) => {
-			const h = (y(Math.max(x, -11)) + s) * 0.55 * smoothstep(0, 1, 1 - u) * smoothstep(-15, -11, x) * (1 - 0.6 * smoothstep(-5, -0.6, x));
+			const h = (y(Math.max(x, -11)) + s + (hill.site.onGround ? -s - hill.height(x) : 0)) * 0.55 * smoothstep(0, 1, 1 - u) * smoothstep(-15, -11, x) * (1 - 0.6 * smoothstep(-5, -0.6, x));
 			return [e * (HALF + 0.3 + u * 5), hill.height(x) - 0.12 + h * (1 + 0.1 * Math.sin(x * 1.7 + e)), -x];
 		}));
 }

@@ -33,15 +33,16 @@ function outwards(a: number, to: number, step: number, most: number) {
 
 /** the snow from the hill to the last mountain, one mesh: fine on the hill, coarse far out */
 export function buildLand(hill: Hill) {
-	const near = range(-150, hill.end + 60, 1.5);
-	const xs = [...outwards(150, 4500, 2, 110).map((v) => -v).reverse(), ...near, ...outwards(hill.end + 60, 7500, 2, 110)];
+	const back = hill.site.back + 50;
+	const near = range(-back, hill.end + 60, 1.5);
+	const xs = [...outwards(back, 4500, 2, 110).map((v) => -v).reverse(), ...near, ...outwards(hill.end + 60, 7500, 2, 110)];
 	const inside = range(-1, 1, 0.1);
 	const outside = outwards(0, 6500, 1, 110);
 	// a column inside the strip is a share of its width (−1..1), outside it m past its edge
 	const cols = [...outside.map((v) => -v - 1).reverse(), ...inside, ...outside.map((v) => v + 1)];
 	const place = (x: number, c: number) => {
 		// past the hill the strip's columns fan out, or they'd be slivers on the far mountains
-		const half = halfWidth(hill, x) + 0.3 * (Math.max(0, x - hill.end - 60) + Math.max(0, -150 - x));
+		const half = halfWidth(hill, x) + 0.3 * (Math.max(0, x - hill.end - 60) + Math.max(0, -back - x));
 		return Math.abs(c) <= 1 ? c * half : Math.sign(c) * (half + Math.abs(c) - 1);
 	};
 	const g = grid(xs, cols, (x, c) => {

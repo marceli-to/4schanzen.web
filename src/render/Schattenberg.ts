@@ -2,7 +2,7 @@ import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpac
 import { patchAtmosphere } from '../line/render/Atmosphere';
 import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
-import { AISLE, LOW, ROW, wayRound } from '../world/stands';
+import { AISLE, wayRound } from '../world/stands';
 import { type At, Builder, round, sheet } from './build';
 import { range } from './Land';
 import { surface } from './surfaces';
@@ -137,21 +137,7 @@ export function buildSchattenberg(hill: Hill) {
 			}
 		});
 	}
-	const light = (x: number, side: number) => {
-		const y = land(x, side) - 1;
-		for (const [r, y0, y1] of [[0.42, 0, 12], [0.32, 12, 23], [0.22, 23, 34]] as const) b.bar(steel, r, [side, y + y0, x], [side, y + y1, x], 10);
-		const yaw = Math.sign(side) * -0.9;
-		const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-		for (const r of [0, 1, 2]) {
-			const h = y + 32.4 + r * 1.1;
-			b.bar(steel, 0.07, [side - 2.4 * c, h, x + 2.4 * s], [side + 2.4 * c, h, x - 2.4 * s]);
-			for (const k of [-2, -1, 0, 1, 2]) {
-				const at: At = [side + k * c, h, x - k * s];
-				b.box(dark, [0.8, 0.75, 0.35], at, 0.5, yaw, 0.12);
-				b.box(snow, [0.62, 0.57, 0.08], [at[0] - s * 0.18, h - 0.08, at[2] + c * 0.18], 0.5, yaw, 0.03);
-			}
-		}
-	};
+	const light = (x: number, side: number) => floodlight(b, hill, x, side);
 	for (const side of [-1, 1]) {
 		light(30, side * (halfWidth(hill, 30) + 20));
 		light(hill.L.x, side * (halfWidth(hill, hill.L.x) + 24));
@@ -164,9 +150,31 @@ export function buildSchattenberg(hill: Hill) {
 	return group;
 }
 
+/** a floodlight mast, its lamps towards the hill */
+export function floodlight(b: Builder, hill: Hill, x: number, side: number) {
+	const steel = surface('plain', 0x87929d, 0.45);
+	const dark = surface('plain', 0x3a424c, 0.6);
+	const snow = surface('plain', 0xeef2f8);
+	const y = ground(hill, x, side) - 1;
+	for (const [r, y0, y1] of [[0.42, 0, 12], [0.32, 12, 23], [0.22, 23, 34]] as const) b.bar(steel, r, [side, y + y0, x], [side, y + y1, x], 10);
+	const yaw = Math.sign(side) * -0.9;
+	const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+	for (const r of [0, 1, 2]) {
+		const h = y + 32.4 + r * 1.1;
+		b.bar(steel, 0.07, [side - 2.4 * c, h, x + 2.4 * s], [side + 2.4 * c, h, x - 2.4 * s]);
+		for (const k of [-2, -1, 0, 1, 2]) {
+			const at: At = [side + k * c, h, x - k * s];
+			b.box(dark, [0.8, 0.75, 0.35], at, 0.5, yaw, 0.12);
+			b.box(snow, [0.62, 0.57, 0.08], [at[0] - s * 0.18, h - 0.08, at[2] + c * 0.18], 0.5, yaw, 0.03);
+		}
+	}
+}
+
 /** the stands: two tiers of steps all the way round, a board with a white edge in front of each, stairs, a rail on top */
 function stadium(b: Builder, hill: Hill) {
 	const way = wayRound(hill);
+	const ROW = way.row;
+	const LOW = ROW.low;
 	const n = Math.round(way.length / 1.5);
 	const all = range(0, n, 1).map((i) => (i / n) * way.length);
 	const concrete = surface('concrete', 0xd2d3d2);
@@ -222,8 +230,8 @@ function sharp(g: ReturnType<typeof sheet>) {
 	return f;
 }
 
-/** letters up the tower */
-function lettering(text: string) {
+/** a name in letters, 18 m long */
+export function lettering(text: string) {
 	const cv = document.createElement('canvas');
 	cv.width = 1024;
 	cv.height = 128;

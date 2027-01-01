@@ -1,6 +1,6 @@
 # Progress
 
-A ski jumping game in the browser on the four hills of the Vierschanzentournee.
+A ski jumping game in the browser: the hills of the Vierschanzentournee, and ski flying in Vikersund.
 
 ## Where things stand
 
@@ -72,20 +72,29 @@ A ski jumping game in the browser on the four hills of the Vierschanzentournee.
     After a change to `T`, `W` or the hill, older jumps can't be checked any more (shown as `?`).
   - Locally: `npm run api` beside `npm run dev`, `npm run records -- --local`. Falls, practice jumps, `?auto` and `?wind` don't count.
 
+- **A second hill: Vikersund** (2027-01-01), ski flying, K 200, HS 240. Chosen at the top right before and after a jump (`src/ui/HillChoice.ts`; the page loads
+  anew), or with `?hill=vikersund`; the last one is remembered. The list is `src/world/hills.ts`, and `MAX_DISTANCE` in `public/api.php`.
+  - `HillSpec` is what a jump depends on, `Site` (both in `src/world/Hill.ts`) is how the place looks. `T`, `W` and Oberstdorf's spec are unchanged, so its
+    records can still be checked (a test in `tests/flight.test.ts` holds that).
+  - The same physics fits without tuning: 105.5 km/h (published 105), 223 m with a perfect jump in still air, about 245 to 255 m with the best wind.
+    The gusts' places are stretched by K / 120 (`stretch` in `Wind`).
+  - Every hill has its own record and own best. On the server a column `hill`, added by the first request after the deploy; all results from before are Oberstdorf's.
+  - Modelled after photos in `src/render/Vikersund.ts`, notes in `art/VIKERSUND.md`. The practice jumps are counted over both hills together.
+
 ## Next
 
 1. Play it with the gentler side wind (halved 2026-12-31) and see if it's right now: `side`, `gustSide` in `W`.
 2. Wind, the rest of the plan: waiting on the bar for a good moment (traffic light, limited time), and wind points in the score.
    Perhaps the fallen jumper sits up at the end (needs a pose from the generator).
 3. Check it on a phone (touch, frame rate).
-4. If it's fun: the other three hills. For evening jumps: floodlights (`?time=night` is too dark to play).
+4. If it's fun: the tournament's other three hills (a new one: spec and site, `hills.ts`, `api.php`, its buildings). For evening jumps: floodlights (`?time=night` is too dark to play).
 5. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
    landing; flight to telemark is hidden by letting the skis hang on the boots). Recolouring 63 / 35 not tried.
 
 ## Decisions
 
 - **The real four hills:** Oberstdorf (Schattenbergschanze), Garmisch-Partenkirchen, Innsbruck, Bischofshofen. Not the
-  Heini-Klopfer ski flying hill.
+  Heini-Klopfer ski flying hill. Vikersund came first all the same (Marcel, 2027-01-01), with a record per hill and no total over both.
 - **A new repo with selected modules copied from `../line.web` (`main`), not a fork:** Line's history contains purchased songs.
 - **The jumper keeps the rig of Line's skier,** so Line's posing code can be reused.
 - **Names and logos** of the tournament and the hills need clearing before a public release.

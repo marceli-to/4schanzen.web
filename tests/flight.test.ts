@@ -43,3 +43,8 @@ test('the rules change with the numbers', () => {
 	T.liftMax = liftMax;
 	expect(rules(hill)).toBe(was);
 });
+
+test('the records so far can still be checked: on Oberstdorf nothing has changed', () => {
+	// if this is changed on purpose, `npm run records` can't check the older jumps any more
+	expect(rules(hill)).toBe('eb640e7a');
+});

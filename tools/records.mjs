@@ -1,6 +1,6 @@
 /**
- * Checks the records: fetches the ten best jumps from the server and jumps them again with the game's own code.
- *   npm run records                  the ten best, real or not
+ * Checks the records: fetches the ten best jumps of each hill from the server and jumps them again with the game's own code.
+ *   npm run records                  the ten best of each hill, real or not
  *   npm run records -- remove 12     removes jump 12; the next best is the record then
  * With `--local`, the ones on this Mac (npm run api).
  */
@@ -37,11 +37,20 @@ if (remove) {
 
 const { module: flight } = await runnerImport('/src/game/Flight.ts');
 const { module: world } = await runnerImport('/src/world/Hill.ts');
-const hill = new world.Hill(world.OBERSTDORF);
-const now = flight.rules(hill);
+const { module: hills } = await runnerImport('/src/world/hills.ts');
 const rows = ask('list');
 if (!rows.length) console.log('No jumps yet.');
+let on;
+let hill;
+let now;
 for (const r of rows) {
+	if (r.hill !== on) {
+		on = r.hill;
+		const { spec, site } = hills.pick(on);
+		hill = new world.Hill(spec, site);
+		now = flight.rules(hill);
+		console.log(spec.name);
+	}
 	let says;
 	if (r.rules !== now) says = '?     jumped with other numbers (T, W or the hill have changed since)';
 	else {

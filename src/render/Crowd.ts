@@ -4,7 +4,7 @@ import { patchAtmosphere } from '../line/render/Atmosphere';
 import { loadSpectators, SPECTATOR_KINDS } from '../line/render/Spectators';
 import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
-import { AISLE, ROW, wayRound } from '../world/stands';
+import { AISLE, wayRound } from '../world/stands';
 
 /** the crowd and the flags, after Line's Venue.ts: people in the stands and along the lower landing hill */
 
@@ -64,7 +64,7 @@ export class Crowd {
 			}
 		}
 		// and some beside the landing hill
-		for (const side of [-1, 1])
+		if (hill.site.lined) for (const side of [-1, 1])
 			for (let x = hill.K.x - 12; x < hill.L.x + 10; x += 0.85) {
 				if (Math.sin(x * 0.23 + side) > 0.35) continue;
 				for (let row = 0; row < 3; row++) {
@@ -95,15 +95,15 @@ export class Crowd {
 
 	private flags(hill: Hill) {
 		const spots: [number, number, number][] = [];
-		for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.L.x + 10; x += 14) {
+		if (hill.site.lined) for (const side of [-1, 1]) for (let x = hill.K.x - 40; x < hill.L.x + 10; x += 14) {
 			const at = side * (halfWidth(hill, x) + 1.6);
 			spots.push([x, at, ground(hill, x, at) - 0.1]);
 		}
 		// and all round the top of the stadium
 		const way = wayRound(hill);
 		for (let s = 4; s < way.length; s += 12) {
-			const p = way.at(s, way.rows(s) * ROW.deep - 0.1);
-			spots.push([p.x, p.side, p.y + ROW.first + (way.rows(s) - 1) * ROW.rise]);
+			const p = way.at(s, way.rows(s) * way.row.deep - 0.1);
+			spots.push([p.x, p.side, p.y + way.row.first + (way.rows(s) - 1) * way.row.rise]);
 		}
 		const flag = new PlaneGeometry(0.62, 2.1, 5, 8).translate(0.31, 2.2, 0);
 		const pole = new CylinderGeometry(0.025, 0.035, 3.4, 5).translate(0, 1.7, 0);

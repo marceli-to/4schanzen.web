@@ -18,6 +18,7 @@ import { buildHill } from './HillView';
 import { buildLand } from './Land';
 import { buildNets } from './Nets';
 import { buildSchattenberg } from './Schattenberg';
+import { buildVikersund } from './Vikersund';
 
 const SNOW: Weights = [1, 0, 0, 0];
 const RIGHT = new Vector3(1, 0, 0);
@@ -52,8 +53,8 @@ export class World {
 		this.sky.apply(this.palette);
 		this.forest = new Forest(hill, phone ? 'medium' : 'high');
 		this.crowd = new Crowd(hill, phone ? 0.5 : 1);
-		void buildNets(hill).then((g) => scene.add(g));
-		scene.add(buildLand(hill), buildHill(hill), buildSchattenberg(hill), this.forest.group, this.crowd.group);
+		if (hill.site.lined) void buildNets(hill).then((g) => scene.add(g));
+		scene.add(buildLand(hill), buildHill(hill), hill.site.onGround ? buildVikersund(hill) : buildSchattenberg(hill), this.forest.group, this.crowd.group);
 		this.particles = new Particles(scene);
 		this.particles.quality = phone ? 0.6 : 1;
 		// enough flakes to see the wind by

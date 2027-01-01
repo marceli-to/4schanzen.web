@@ -53,12 +53,12 @@ export function buildHill(hill: Hill) {
 	const blue = surface('plain', 0x3b6fae);
 	const faint = surface('plain', 0x7f93ad);
 	const { k, hs } = hill.spec;
-	const lines = [...range(60, 150, 5).filter((d) => d !== k), k, hs];
+	const lines = [...range(k / 2, Math.floor((hs + 13) / 5) * 5, 5).filter((d) => d !== k && d !== hs), k, hs];
 	for (const dist of lines) {
 		const x = hill.xAt(dist);
 		const main = dist === k || dist === hs;
 		l.box(main ? mark : dist % 10 ? faint : blue, [halfWidth(hill, x) * 2, 0.05, main ? 0.45 : 0.18], [0, hill.height(x) + 0.02, x], hill.slope(x));
-		if (!main && (dist % 10 || dist === 140)) continue;
+		if (!main && (dist % 10 || Math.abs(dist - hs) < 4)) continue;
 		for (const e of [-1, 1]) {
 			const sign = label(String(dist), main ? '#d8342a' : '#3b6fae');
 			sign.position.set(e * (halfWidth(hill, x) + 2.4), hill.height(x) + 2.4, -x);

@@ -26,15 +26,15 @@ export class Wind {
 	private readonly slow: number;
 	private readonly gusts: { x: number; reach: number; along: number; side: number }[];
 
-	/** `fixed`: this wind and no other, without gusts; `across` false: only along the hill, for the first jumps */
-	constructor(random: () => number = Math.random, fixed?: Air, private readonly across = true) {
+	/** `fixed`: this wind and no other, without gusts; `across` false: only along the hill, for the first jumps; `stretch`: of the gusts' places, 1 on a hill with K 120 */
+	constructor(random: () => number = Math.random, fixed?: Air, private readonly across = true, private readonly stretch = 1) {
 		const between = ([a, b]: readonly [number, number]) => a + (b - a) * random();
 		const sign = () => (random() < 0.5 ? -1 : 1);
 		this.along = fixed ? fixed.along : between(W.along);
 		this.side = fixed ? fixed.side : W.side * (random() * 2 - 1);
 		this.phase = random() * Math.PI * 2;
 		this.slow = fixed ? 0 : W.slow;
-		this.gusts = fixed ? [] : W.gusts.map((at) => ({ x: between(at), reach: between(W.reach), along: sign() * between(W.gustAlong), side: sign() * between(W.gustSide) }));
+		this.gusts = fixed ? [] : W.gusts.map((at) => ({ x: between(at) * stretch, reach: between(W.reach), along: sign() * between(W.gustAlong), side: sign() * between(W.gustSide) }));
 	}
 
 	/** x: m from the edge, t: s */
@@ -59,7 +59,7 @@ export class Wind {
 
 	/** over the whole hill, as the boards beside it show it */
 	mean(t: number): Air {
-		const at = [20, 45, 70, 95, 120].map((x) => this.at(x, t));
+		const at = [20, 45, 70, 95, 120].map((x) => this.at(x * this.stretch, t));
 		const mean = (of: (a: Air) => number) => at.reduce((s, a) => s + of(a), 0) / at.length;
 		return { along: mean((a) => a.along), side: mean((a) => a.side) };
 	}

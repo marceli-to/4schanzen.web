@@ -10,13 +10,15 @@ import { Jumper } from './player/Jumper';
 import { type Ticket, Records } from './records';
 import { World } from './render/World';
 import { Fullscreen } from './ui/fullscreen';
+import { HillChoice } from './ui/HillChoice';
 import { Hud } from './ui/Hud';
 import { Loading } from './ui/Loading';
 import { Touch } from './ui/Touch';
-import { Hill, OBERSTDORF } from './world/Hill';
+import { Hill } from './world/Hill';
+import { pick } from './world/hills';
 
 const params = new URLSearchParams(location.search);
-/** ?auto: jumps by itself; ?fall=forward|late: and falls; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night; ?wind=along,side: this wind, without gusts (m/s; + from the front, + to the right) */
+/** ?hill=oberstdorf|vikersund: this hill; ?auto: jumps by itself; ?fall=forward|late: and falls; ?side: seen from the side, to judge the poses; ?look=x,y,z,x,y,z: from there to there, to judge what's built; ?time=morning|noon|golden|overcast|night; ?wind=along,side: this wind, without gusts (m/s; + from the front, + to the right) */
 const FALL = params.get('fall');
 const AUTO = params.has('auto') || !!FALL;
 const SIDE = params.has('side');
@@ -24,8 +26,12 @@ const LOOK = params.get('look')?.split(',').map(Number);
 const WIND = params.get('wind')?.split(',').map(Number);
 const PHONE = matchMedia('(pointer: coarse)').matches;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** the hill from the address, or the last one */
+const HILL = '4schanzen.hill';
+const chosen = pick(params.get('hill'), localStorage.getItem(HILL));
+localStorage.setItem(HILL, chosen.id);
 /** a new name when the jumping changes so much that old distances don't compare (2: the wind) */
-const BEST = `4schanzen.best2.${OBERSTDORF.name}`;
+const BEST = `4schanzen.best2.${chosen.spec.name}`;
 /** jumps made; the first few say which way to lean, and have no wind from the side */
 const JUMPS = '4schanzen.jumps';
 const TEACH = 3;
@@ -46,9 +52,10 @@ renderer.toneMapping = NoToneMapping;
 const scene = new Scene();
 const camera = new PerspectiveCamera(55, 1, 0.3, 12000);
 
-const hill = new Hill(OBERSTDORF);
+const hill = new Hill(chosen.spec, chosen.site);
+canvas.setAttribute('aria-label', `Skispringen, Schanze ${hill.spec.name}`);
 const world = new World(renderer, scene, camera, hill, PHONE, params.get('time'));
-const record = new Records();
+const record = new Records(chosen.id);
 // the first ticket while the model loads; the game doesn't wait for a slow server
 const [jumper] = await Promise.all([Jumper.load(), Promise.race([record.fetchTicket(), new Promise((done) => setTimeout(done, 1500))])]);
 scene.add(jumper.root);
@@ -57,6 +64,7 @@ await everything;
 const input = new Input(canvas);
 const hud = new Hud();
 const fullscreen = new Fullscreen();
+const hills = new HillChoice(chosen.id);
 const touch = new Touch(input);
 const wind = new WindSound();
 input.onGesture = () => wind.start();
@@ -229,7 +237,9 @@ function frame(now: number) {
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
 	touch.update(jump, hud.teach);
-	fullscreen.show(jump.phase === 'bar' || jump.phase === 'done');
+	const between = jump.phase === 'bar' || jump.phase === 'done';
+	fullscreen.show(between);
+	hills.show(between);
 	wind.update(jump.speed, jump.phase === 'air', jump.phase === 'air' ? jump.wind.gust(jump.x + jump.vx * 0.5) : 0);
 	world.render(dt, jump, pos, slope, jumper.tumble);
 	loading.drawn();

@@ -31,7 +31,7 @@ export class Flight {
 
 	constructor(hill: Hill, seed: number, across: boolean, fixed?: Air) {
 		const random = seeded(seed);
-		const wind = new Wind(random, fixed, across);
+		const wind = new Wind(random, fixed, across, hill.spec.k / 120);
 		this.jump = new Jump(hill, random, wind);
 		this.tape = { seed, across, moves: [] };
 	}

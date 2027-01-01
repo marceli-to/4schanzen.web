@@ -1,4 +1,5 @@
 import type { Tape } from './game/Flight';
+import type { HillId } from './world/hills';
 
 /** lets one jump be sent, once; the seed (its wind) comes from the server too */
 export interface Ticket {
@@ -18,14 +19,16 @@ async function ask<R>(body: object): Promise<R | null> {
 	}
 }
 
-/** the best distance of everybody, and the tickets for it (public/api.php) */
+/** the best distance of everybody on a hill, and the tickets for it (public/api.php) */
 export class Records {
 	/** m; null: not known, or nobody jumped yet */
 	best: number | null = null;
 	private next: Ticket | null = null;
 
+	constructor(private readonly hill: HillId) {}
+
 	async fetchTicket() {
-		const got = await ask<Ticket & { record: number | null }>({ do: 'ticket' });
+		const got = await ask<Ticket & { record: number | null }>({ do: 'ticket', hill: this.hill });
 		if (!got) return;
 		this.next = { ticket: got.ticket, seed: got.seed };
 		this.best = got.record;

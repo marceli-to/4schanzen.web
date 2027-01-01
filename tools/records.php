@@ -1,6 +1,6 @@
 <?php
 
-// runs on the server, sent there by tools/records.mjs: `list` the best jumps, or `remove <id>`
+// runs on the server, sent there by tools/records.mjs: `list` the ten best jumps of each hill, or `remove <id>`
 [, $file, $what] = $argv;
 if (!is_file($file)) {
 	echo '[]';
@@ -13,4 +13,6 @@ if ($what === 'remove') {
 	echo $gone->rowCount();
 	exit;
 }
-echo json_encode($db->query('SELECT id, distance, seed, across, moves, rules, created_at FROM results ORDER BY distance DESC, id LIMIT 10')->fetchAll());
+// before the server knows of a second hill there's no such column
+$hill = in_array('hill', array_column($db->query('PRAGMA table_info(results)')->fetchAll(), 'name'), true) ? 'hill' : "'oberstdorf'";
+echo json_encode($db->query("SELECT * FROM (SELECT id, distance, seed, across, moves, rules, created_at, $hill AS hill, ROW_NUMBER() OVER (PARTITION BY $hill ORDER BY distance DESC, id) AS place FROM results) WHERE place <= 10 ORDER BY hill, place")->fetchAll());

@@ -32,6 +32,22 @@ export interface HillSpec {
 	altitude: number;
 	/** what a metre is worth */
 	meterPoints: number;
+	/** for a jump to the K-point; 60 if it's not said */
+	kPoints?: number;
+}
+
+/** where the hill stands: nothing here changes a jump. It's kept out of HillSpec, or moving a tree would change the rules (Flight.ts) */
+export interface Site {
+	/** the inrun lies on the hillside, otherwise it's a tower over level ground */
+	onGround: boolean;
+	/** m behind the edge, where the land stops following the hill */
+	back: number;
+	/** m, the mountains round it: how high at least, and how much more */
+	mountains: [number, number];
+	/** nets, flags and people along the landing hill */
+	lined: boolean;
+	/** the crowd's rows round the outrun: m deep, m from one to the next, the first one's height, m from the snow; how many at the U's ends, on the right, on the left */
+	stands: { deep: number; rise: number; first: number; gap: number; low: number; high: number; left: number };
 }
 
 /**
@@ -58,6 +74,48 @@ export const OBERSTDORF: HillSpec = {
 	meterPoints: 1.8,
 };
 
+/**
+ * Published (Wikipedia): k, hs, inrun, gamma, alpha, table, s, hn, betaK, outrun. Chosen within the norm: r1, betaP, rL, r2.
+ * The published take-off speed (105 km/h) comes out by itself.
+ */
+export const VIKERSUND: HillSpec = {
+	name: 'Vikersund',
+	k: 200,
+	hs: 240,
+	inrun: 134,
+	gamma: 36,
+	alpha: 11,
+	table: 8,
+	r1: 130,
+	s: 3.65,
+	hn: 0.6065,
+	betaP: 36.5,
+	betaK: 34.34,
+	rL: 480,
+	r2: 125,
+	outrun: 90,
+	altitude: 250,
+	meterPoints: 1.2,
+	kPoints: 120,
+};
+
+export const SCHATTENBERG: Site = {
+	onGround: false,
+	back: 100,
+	mountains: [380, 1500],
+	lined: true,
+	stands: { deep: 0.8, rise: 0.46, first: 1.1, gap: 2.2, low: 8, high: 26, left: 18 },
+};
+
+/** cut into a wooded hillside; the crowd stands on a bank behind a wall of boards */
+export const HEGGENAASEN: Site = {
+	onGround: true,
+	back: 135,
+	mountains: [60, 260],
+	lined: false,
+	stands: { deep: 1, rise: 0.24, first: 0.6, gap: 2.2, low: 8, high: 22, left: 15 },
+};
+
 export interface TrackPoint {
 	x: number;
 	y: number;
@@ -79,7 +137,7 @@ export class Hill {
 	private readonly center: { x: number; y: number };
 	private readonly knoll: [number, number, number];
 
-	constructor(readonly spec: HillSpec) {
+	constructor(readonly spec: HillSpec, readonly site: Site = SCHATTENBERG) {
 		const { k, hs, hn, rL, r2 } = spec;
 		const bK = spec.betaK * RAD;
 		const bP = spec.betaP * RAD;
@@ -129,9 +187,27 @@ export class Hill {
 		return { x: mix(a.x, b.x), y: mix(a.y, b.y), angle: mix(a.angle, b.angle), curve: a.curve };
 	}
 
+	/** the land behind the edge: level, or close under the inrun */
+	private behind(x: number) {
+		const { s } = this.spec;
+		if (!this.site.onGround) return -s - x * 0.06;
+		let a = 0;
+		let b = this.track.length - 1;
+		while (b - a > 1) {
+			const m = (a + b) >> 1;
+			if (this.track[m]!.x > x) a = m;
+			else b = m;
+		}
+		const p = this.track[a]!;
+		const q = this.track[b]!;
+		const u = Math.min(1, (x - p.x) / (q.x - p.x));
+		const f = Math.min(1, -x / 30);
+		return p.y + (q.y - p.y) * u - s + (s - 1.15) * f * f * (3 - 2 * f);
+	}
+
 	/** the snow under the flight (x >= 0) */
 	height(x: number): number {
-		if (x < 0) return -this.spec.s - x * 0.06;
+		if (x < 0) return this.behind(x);
 		if (x < this.P.x) return -this.spec.s + x * (this.knoll[0] + x * (this.knoll[1] + x * this.knoll[2]));
 		if (x < this.L.x) return this.center.y - Math.sqrt(this.spec.rL ** 2 - (this.center.x - x) ** 2);
 		if (x < this.U.x) return this.U.y + (this.U.x - x) ** 2 / (2 * this.spec.r2);
