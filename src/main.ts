@@ -10,9 +10,9 @@ import { Jumper } from './player/Jumper';
 import { type Ticket, Records } from './records';
 import { World } from './render/World';
 import { Fullscreen } from './ui/fullscreen';
-import { HillChoice } from './ui/HillChoice';
 import { Hud } from './ui/Hud';
 import { Loading } from './ui/Loading';
+import { Menu } from './ui/Menu';
 import { Touch } from './ui/Touch';
 import { Hill } from './world/Hill';
 import { pick } from './world/hills';
@@ -35,6 +35,10 @@ const BEST = `4schanzen.best2.${chosen.spec.name}`;
 /** jumps made; the first few say which way to lean, and have no wind from the side */
 const JUMPS = '4schanzen.jumps';
 const TEACH = 3;
+/** the menu's choices */
+const LIGHT = '4schanzen.light';
+const SOUND = '4schanzen.sound';
+const light = params.get('time') ?? localStorage.getItem(LIGHT) ?? 'morning';
 
 /** the camera after a good take-off: s it lasts, m the eye and what it looks at stay below */
 const RISE = { time: 1.6, eye: 0.8, look: 0.7 };
@@ -54,7 +58,7 @@ const camera = new PerspectiveCamera(55, 1, 0.3, 12000);
 
 const hill = new Hill(chosen.spec, chosen.site);
 canvas.setAttribute('aria-label', `Skispringen, Schanze ${hill.spec.name}`);
-const world = new World(renderer, scene, camera, hill, PHONE, params.get('time'));
+const world = new World(renderer, scene, camera, hill, PHONE, light);
 const record = new Records(chosen.id);
 // the first ticket while the model loads; the game doesn't wait for a slow server
 const [jumper] = await Promise.all([Jumper.load(), Promise.race([record.fetchTicket(), new Promise((done) => setTimeout(done, 1500))])]);
@@ -64,11 +68,27 @@ await everything;
 const input = new Input(canvas);
 const hud = new Hud();
 const fullscreen = new Fullscreen();
-const hills = new HillChoice(chosen.id);
 const touch = new Touch(input);
 const wind = new WindSound();
 input.onGesture = () => wind.start();
-input.onMute = () => (wind.muted = !wind.muted);
+const sound = (on: boolean) => {
+	wind.muted = !on;
+	menu.setSound(on);
+	localStorage.setItem(SOUND, on ? 'on' : 'off');
+};
+const menu = new Menu({
+	hill: chosen.id,
+	light,
+	fullscreen,
+	onLight: (to) => {
+		localStorage.setItem(LIGHT, to);
+		world.setTime(to);
+	},
+	onSound: () => sound(wind.muted),
+	onOpen: (open) => (input.paused = open),
+});
+sound(localStorage.getItem(SOUND) !== 'off');
+input.onMute = () => sound(wind.muted);
 input.onRestart = () => restart();
 input.onFullscreen = () => fullscreen.toggle();
 // as if the key was pressed: Enter on the button does both, and must count once
@@ -237,9 +257,7 @@ function frame(now: number) {
 	hud.place(((look.x + 1) / 2) * innerWidth, ((1 - look.y) / 2) * innerHeight, reach);
 	hud.update(jump);
 	touch.update(jump, hud.teach);
-	const between = jump.phase === 'bar' || jump.phase === 'done';
-	fullscreen.show(between);
-	hills.show(between);
+	menu.show(jump.phase === 'bar' || jump.phase === 'done');
 	wind.update(jump.speed, jump.phase === 'air', jump.phase === 'air' ? jump.wind.gust(jump.x + jump.vx * 0.5) : 0);
 	world.render(dt, jump, pos, slope, jumper.tumble);
 	loading.drawn();

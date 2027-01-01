@@ -53,7 +53,6 @@ A ski jumping game in the browser: the hills of the Vierschanzentournee, and ski
     and is green when it's time. With reduced motion it doesn't close, only turns green.
   - The result card in three parts: the distance (with the best, or «Neue Bestweite»), how the jump went, the points as a sum with the marks
     beside «Haltung». R isn't mentioned any more. It has a real button (`onAgain`); on a phone the card is low, clear of the jumper, fallen or not.
-  - «Vollbild» (`src/ui/fullscreen.ts`) is there before and after a jump only, so a tap for the landing can't hit it; not on iPhones, which can't.
   - Touch (`src/ui/Touch.ts`, `arrows` in `src/input.ts`): a pad of four arrows after line.web's (a stick was hard to use, Marcel, 2026-12-31). The thumb
     may slide, between two arrows both are pressed, and a near miss on the left half counts; full strength, as with the keys. The button says what
     it does (Los, Absprung, Landen); a tap anywhere on the right half counts too. In the first jumps the arrow to press is green.
@@ -72,7 +71,7 @@ A ski jumping game in the browser: the hills of the Vierschanzentournee, and ski
     After a change to `T`, `W` or the hill, older jumps can't be checked any more (shown as `?`).
   - Locally: `npm run api` beside `npm run dev`, `npm run records -- --local`. Falls, practice jumps, `?auto` and `?wind` don't count.
 
-- **A second hill: Vikersund** (2027-01-01), ski flying, K 200, HS 240. Chosen at the top right before and after a jump (`src/ui/HillChoice.ts`; the page loads
+- **A second hill: Vikersund** (2027-01-01), ski flying, K 200, HS 240. Chosen in the menu (the page loads
   anew), or with `?hill=vikersund`; the last one is remembered. The list is `src/world/hills.ts`, and `MAX_DISTANCE` in `public/api.php`.
   - `HillSpec` is what a jump depends on, `Site` (both in `src/world/Hill.ts`) is how the place looks. `T`, `W` and Oberstdorf's spec are unchanged, so its
     records can still be checked (a test in `tests/flight.test.ts` holds that).
@@ -80,6 +79,11 @@ A ski jumping game in the browser: the hills of the Vierschanzentournee, and ski
     The gusts' places are stretched by K / 120 (`stretch` in `Wind`).
   - Every hill has its own record and own best. On the server a column `hill`, added by the first request after the deploy; all results from before are Oberstdorf's.
   - Modelled after photos in `src/render/Vikersund.ts`, notes in `art/VIKERSUND.md`. The practice jumps are counted over both hills together.
+- **A menu** (2027-01-01) behind the burger at the top right: `src/ui/Menu.ts`, a `<dialog>` in `index.html`. Hill, light, sound, full screen (not on iPhones, which can't).
+  The burger is there before and after a jump only, so a tap for the landing can't hit it. While it's open the keys aren't the game's (`Input.paused`).
+  Light and sound are remembered; `?time=` goes before the remembered light.
+- **Golden hour and night** (2027-01-01): Line's palettes, switched without loading anew (`World.setTime`). At night the masts light the hill
+  (`src/render/Floodlights.ts`, six lights without shadows, four on phones), and there's less fog than in Line, or the landing couldn't be seen from the air.
 
 ## Next
 
@@ -87,7 +91,7 @@ A ski jumping game in the browser: the hills of the Vierschanzentournee, and ski
 2. Wind, the rest of the plan: waiting on the bar for a good moment (traffic light, limited time), and wind points in the score.
    Perhaps the fallen jumper sits up at the end (needs a pose from the generator).
 3. Check it on a phone (touch, frame rate).
-4. If it's fun: the tournament's other three hills (a new one: spec and site, `hills.ts`, `api.php`, its buildings). For evening jumps: floodlights (`?time=night` is too dark to play).
+4. If it's fun: the tournament's other three hills (a new one: spec and site, `hills.ts`, `api.php`, its buildings).
 5. Report back to the generator: the poses sit on skis and bar, the hips correction works (worst gap left 2.3 cm, for a moment at a two-footed
    landing; flight to telemark is hidden by letting the skis hang on the boots). Recolouring 63 / 35 not tried.
 

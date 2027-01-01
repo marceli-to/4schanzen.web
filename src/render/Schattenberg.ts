@@ -4,6 +4,7 @@ import type { Hill } from '../world/Hill';
 import { ground, halfWidth } from '../world/Land';
 import { AISLE, wayRound } from '../world/stands';
 import { type At, Builder, round, sheet } from './build';
+import { LAMP } from './Floodlights';
 import { range } from './Land';
 import { surface } from './surfaces';
 
@@ -154,7 +155,6 @@ export function buildSchattenberg(hill: Hill) {
 export function floodlight(b: Builder, hill: Hill, x: number, side: number) {
 	const steel = surface('plain', 0x87929d, 0.45);
 	const dark = surface('plain', 0x3a424c, 0.6);
-	const snow = surface('plain', 0xeef2f8);
 	const y = ground(hill, x, side) - 1;
 	for (const [r, y0, y1] of [[0.42, 0, 12], [0.32, 12, 23], [0.22, 23, 34]] as const) b.bar(steel, r, [side, y + y0, x], [side, y + y1, x], 10);
 	const yaw = Math.sign(side) * -0.9;
@@ -165,7 +165,7 @@ export function floodlight(b: Builder, hill: Hill, x: number, side: number) {
 		for (const k of [-2, -1, 0, 1, 2]) {
 			const at: At = [side + k * c, h, x - k * s];
 			b.box(dark, [0.8, 0.75, 0.35], at, 0.5, yaw, 0.12);
-			b.box(snow, [0.62, 0.57, 0.08], [at[0] - s * 0.18, h - 0.08, at[2] + c * 0.18], 0.5, yaw, 0.03);
+			b.box(LAMP, [0.62, 0.57, 0.08], [at[0] - s * 0.18, h - 0.08, at[2] + c * 0.18], 0.5, yaw, 0.03);
 		}
 	}
 }

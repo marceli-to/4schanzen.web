@@ -16,6 +16,8 @@ export function arrows(dx: number, dy: number) {
 export class Input {
 	private readonly held = new Set<string>();
 	private pressed = false;
+	/** the menu is open: the keys are its own */
+	paused = false;
 	/** the thumb on the left half */
 	private thumb: { id: number; x: number; y: number } | null = null;
 	/** the arrow pad's middle, null while it isn't there (Touch.ts) */
@@ -27,7 +29,7 @@ export class Input {
 
 	constructor(el: HTMLElement) {
 		addEventListener('keydown', (e) => {
-			if (e.metaKey || e.ctrlKey || e.altKey) return;
+			if (this.paused || e.metaKey || e.ctrlKey || e.altKey) return;
 			if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 			if (e.repeat) return;
 			this.onGesture();

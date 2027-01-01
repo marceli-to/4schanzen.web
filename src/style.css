@@ -30,7 +30,7 @@ body { font: 400 15px/1.4 Inter, system-ui, sans-serif; color: #fff; user-select
 .glass { border: 1px solid rgb(255 255 255 / 0.18); border-radius: 18px; background: linear-gradient(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.08)), rgb(var(--shade) / 0.6); box-shadow: 0 20px 60px rgb(10 10 30 / 0.3); }
 .pill { border-radius: 999px; }
 /* blurred only where it stands still */
-#wind, #result, #fullscreen, #hills, #hint:not(.air) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#wind, #result, #burger, #menu .glass, #hint:not(.air) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .big { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .big b { font: 600 1em/0.9 'Barlow Condensed', 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums; }
 .big span { font-size: 15px; font-weight: 500; }
@@ -46,19 +46,32 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 #wind.up #wind-arrow { fill: #5fe3a8; }
 #wind.down #wind-arrow { fill: #ff8d78; }
 
-#fullscreen { position: absolute; top: max(var(--edge), env(safe-area-inset-top)); right: max(var(--edge), env(safe-area-inset-right)); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 13px; color: #fff; font: 500 14px/1.4 Inter, system-ui, sans-serif; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
-#fullscreen:hover { border-color: rgb(255 255 255 / 0.5); }
-#fullscreen:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-#fullscreen svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#burger { position: absolute; top: max(var(--edge), env(safe-area-inset-top)); right: max(var(--edge), env(safe-area-inset-right)); display: grid; place-items: center; width: 48px; height: 48px; padding: 0; color: #fff; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+#burger:hover { border-color: rgb(255 255 255 / 0.5); }
+#burger svg, #menu svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-/* the hills to choose from, under the full screen's button */
-#hills { position: absolute; top: calc(max(var(--edge), env(safe-area-inset-top)) + 56px); right: max(var(--edge), env(safe-area-inset-right)); display: flex; gap: 2px; padding: 4px; pointer-events: auto; }
-#hills a { display: flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; color: #fff; font-weight: 500; font-size: 14px; line-height: 36px; text-decoration: none; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
-#hills small { font-size: 12px; font-weight: 400; color: rgb(255 255 255 / 0.8); }
-#hills a:hover { background: rgb(255 255 255 / 0.14); }
-#hills a[aria-current] { background: rgb(255 255 255 / 0.9); color: #16407c; }
-#hills a[aria-current] small { color: inherit; }
-#hills a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* the menu lies over everything; the dialog is the whole screen, the glass is the panel in it */
+#menu { width: 100%; height: 100%; max-width: none; max-height: none; padding: var(--edge); border: 0; background: none; color: #fff; overflow-y: auto; touch-action: pan-y; }
+#menu[open] { display: grid; animation: appear 0.2s ease-out; }
+#menu::backdrop { background: rgb(var(--shade) / 0.35); }
+#menu .glass { width: min(400px, 100%); margin: auto; padding: 24px; }
+#menu header { display: flex; align-items: center; justify-content: space-between; }
+#menu h2 { font: 600 40px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+#menu h3 { margin: 22px 0 8px; font-size: 13px; font-weight: 400; color: rgb(255 255 255 / 0.8); }
+#menu :is(a, button) { color: #fff; font: 500 15px/1.3 Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+#menu .close { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px 0; padding: 0; border: 0; border-radius: 50%; background: none; }
+.choice { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.1); }
+.choice > * { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: none; white-space: nowrap; }
+.choice small { font-size: 12px; font-weight: 400; color: rgb(255 255 255 / 0.8); }
+#menu :is(.close, .choice > *):hover { background: rgb(255 255 255 / 0.14); }
+#menu .choice > :is([aria-current], [aria-pressed='true']) { background: rgb(255 255 255 / 0.9); color: #16407c; }
+.choice [aria-current] small { color: inherit; }
+.switch { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; }
+.switch + .switch { border-top: 1px solid rgb(255 255 255 / 0.18); }
+.switch::after { content: ''; width: 48px; height: 28px; border: 1px solid rgb(255 255 255 / 0.4); border-radius: 999px; background: radial-gradient(circle at 13px 50%, #fff 9.5px, transparent 10px) rgb(255 255 255 / 0.12); }
+.switch[aria-checked='true']::after { border-color: transparent; background: radial-gradient(circle at 33px 50%, #fff 9.5px, transparent 10px) #1d8f59; }
+#burger:focus-visible, #menu :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@keyframes appear { from { opacity: 0; } }
 
 #round { position: absolute; bottom: calc(max(32px, env(safe-area-inset-bottom)) + 54px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); font-weight: 500; text-align: center; text-shadow: var(--on-scene); }
 #hint { position: absolute; bottom: max(32px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 9px 18px; font-weight: 500; text-align: center; text-wrap: balance; }
@@ -138,12 +151,11 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 @media (max-width: 700px) {
 	:root { --edge: 16px; }
 	#speed-line { font-size: 48px; }
-	/* under the speed and the full screen: beside them there's no room */
+	/* under the speed and the menu: beside them there's no room */
 	#wind { top: calc(max(var(--edge), env(safe-area-inset-top)) + 60px); padding-right: 14px; gap: 8px; }
 	#wind p { min-width: 124px; font-size: 13px; }
-	/* under the wind, in the middle */
-	#hills { top: calc(max(var(--edge), env(safe-area-inset-top)) + 128px); right: auto; left: 50%; transform: translateX(-50%); }
-	#hills a { min-height: 44px; line-height: 44px; }
+	#menu .glass { padding: 20px 16px; }
+	.choice > * { padding: 0 8px; }
 	#flown { font-size: 40px; }
 	#hint { font-size: 14px; }
 	#hint.now { font-size: 19px; }
@@ -157,7 +169,7 @@ kbd { display: inline-block; padding: 2px 10px; border: 1px solid rgb(255 255 25
 	#result button { min-height: 44px; margin-top: 12px; padding: 0 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-	#hint.now, #action.now { animation: none; }
+	#hint.now, #action.now, #menu[open] { animation: none; }
 	#loading { transition: none; }
 	#loading .line i { transform: none; opacity: 0.7; animation: none; }
 	#ring.closing #closing { transform: none; }

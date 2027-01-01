@@ -13,6 +13,7 @@ import type { Jump } from '../game/Jump';
 import type { Tumble } from '../player/Tumble';
 import type { Hill } from '../world/Hill';
 import { Crowd } from './Crowd';
+import { Floodlights } from './Floodlights';
 import { Forest } from './Forest';
 import { buildHill } from './HillView';
 import { buildLand } from './Land';
@@ -33,6 +34,7 @@ export class World {
 	private readonly forest: Forest;
 	private readonly crowd: Crowd;
 	private readonly particles: Particles;
+	private readonly floodlights: Floodlights;
 	private readonly trails: TrailMap;
 	private readonly post: Post;
 	private readonly vel = new Vector3();
@@ -44,13 +46,10 @@ export class World {
 		origin.set(0, hill.spec.altitude, 0);
 		atmo.uOrigin.value.copy(origin);
 		if (phone) R.shadowSize = 1024;
-		const at = TIME_PRESETS.includes(time as TimePreset) ? (time as TimePreset) : 'morning';
-		blendPalette(this.palette, at, at, 0, SNOW, false, true);
-		// the landing hill mostly in the sun
-		this.palette.clouds *= 0.7;
-		this.palette.cloudShade *= 0.35;
 		this.sky = new Sky(scene);
-		this.sky.apply(this.palette);
+		this.floodlights = new Floodlights(hill, phone);
+		scene.add(this.floodlights.group);
+		this.setTime(time);
 		this.forest = new Forest(hill, phone ? 'medium' : 'high');
 		this.crowd = new Crowd(hill, phone ? 0.5 : 1);
 		if (hill.site.lined) void buildNets(hill).then((g) => scene.add(g));
@@ -63,6 +62,23 @@ export class World {
 		this.trails = new TrailMap(renderer);
 		this.post = new Post(renderer, scene, camera);
 		this.post.composer.multisampling = phone ? 2 : 4;
+	}
+
+	/** the light: one of Line's; anything else is the morning's */
+	setTime(time: string | null) {
+		const at = TIME_PRESETS.includes(time as TimePreset) ? (time as TimePreset) : 'morning';
+		blendPalette(this.palette, at, at, 0, SNOW, false, true);
+		// the landing hill mostly in the sun
+		this.palette.clouds *= 0.7;
+		this.palette.cloudShade *= 0.35;
+		const night = at === 'night';
+		if (night) {
+			// Line's night has fog in the low places: here it would hide the landing. As thin as in the other lights
+			this.palette.heightFog = 0;
+			this.palette.fogDensity *= 0.35;
+		}
+		this.sky.apply(this.palette);
+		this.floodlights.on = night;
 	}
 
 	resize(w: number, h: number) {
