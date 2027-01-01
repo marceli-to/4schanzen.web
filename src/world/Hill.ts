@@ -3,6 +3,8 @@
  * x runs forward and y up from the take-off edge (0, 0); angles are downhill-positive.
  */
 
+import type { Windy } from '../game/Wind';
+
 const RAD = Math.PI / 180;
 const STEP = 0.25;
 
@@ -34,6 +36,8 @@ export interface HillSpec {
 	meterPoints: number;
 	/** for a jump to the K-point; 60 if it's not said */
 	kPoints?: number;
+	/** its own wind, if W (Wind.ts) isn't right here */
+	wind?: Windy;
 }
 
 /** where the hill stands: nothing here changes a jump. It's kept out of HillSpec, or moving a tree would change the rules (Flight.ts) */
@@ -97,6 +101,16 @@ export const VIKERSUND: HillSpec = {
 	altitude: 250,
 	meterPoints: 1.2,
 	kPoints: 120,
+	// a flight twice as long, and more time to correct: five gusts, and much stronger from the side (Marcel: it was too easy)
+	wind: {
+		along: [-1.8, 0.6],
+		side: 1.6,
+		gusts: [[24, 52], [62, 90], [100, 128], [138, 166], [174, 202]],
+		reach: [11, 18],
+		gustAlong: [1, 2.8],
+		gustSide: [2.6, 4.4],
+		slow: 0.3,
+	},
 };
 
 export const SCHATTENBERG: Site = {

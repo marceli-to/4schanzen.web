@@ -141,7 +141,7 @@ export class Jump {
 		readonly hill: Hill,
 		/** 0..1, repeatable: the gusts of this jump */
 		random: () => number = Math.random,
-		readonly wind = new Wind(random, undefined, true, hill.spec.k / 120),
+		readonly wind = new Wind(random, undefined, true, hill.spec.wind),
 	) {
 		this.phases = [random(), random(), random()].map((r) => r * Math.PI * 2);
 		this.air = wind.at(0, 0);

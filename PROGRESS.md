@@ -76,7 +76,9 @@ A ski jumping game in the browser: the hills of the Vierschanzentournee, and ski
   - `HillSpec` is what a jump depends on, `Site` (both in `src/world/Hill.ts`) is how the place looks. `T`, `W` and Oberstdorf's spec are unchanged, so its
     records can still be checked (a test in `tests/flight.test.ts` holds that).
   - The same physics fits without tuning: 105.5 km/h (published 105), 223 m with a perfect jump in still air, about 245 to 255 m with the best wind.
-    The gusts' places are stretched by K / 120 (`stretch` in `Wind`).
+  - It has its own wind (`wind` in its spec; without one a hill has `W`), since it was too easy (Marcel, 2027-01-01): five gusts, from the side 2.6 to 4.4 m/s
+    (Oberstdorf: three, 0.6 to 1.6). Simulated players who correct one gauge at a time fall in 0 / 5 / 18 % of jumps when 0.25 / 0.35 / 0.45 s late
+    (with Oberstdorf's strength: 0 / 0 / 2 %). Still too easy or too hard: `side` and `gustSide` there. A change makes older jumps uncheckable, but only Vikersund's.
   - Every hill has its own record and own best. On the server a column `hill`, added by the first request after the deploy; all results from before are Oberstdorf's.
   - Modelled after photos in `src/render/Vikersund.ts`, notes in `art/VIKERSUND.md`. The practice jumps are counted over both hills together.
 - **A menu** (2027-01-01) behind the burger at the top right: `src/ui/Menu.ts`, a `<dialog>` in `index.html`. Hill, light, sound, full screen (not on iPhones, which can't).

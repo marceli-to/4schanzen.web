@@ -6,35 +6,53 @@ export interface Air {
 	side: number;
 }
 
-/** how windy it is; m/s and m */
+type Range = readonly [number, number];
+
+/** how windy it is on a hill; m/s and m */
+export interface Windy {
+	/** the steady wind along the hill, and the most there is from the side */
+	along: Range;
+	side: number;
+	/** the gusts: one in each of these stretches (m from the edge) */
+	gusts: readonly Range[];
+	reach: Range;
+	gustAlong: Range;
+	gustSide: Range;
+	/** it also changes while time goes by */
+	slow: number;
+}
+
+/** wherever the hill has no wind of its own (HillSpec.wind) */
 export const W = {
 	along: [-1.8, 0.6],
 	side: 0.55,
-	/** the gusts: one in each of these stretches (m from the edge) */
 	gusts: [[24, 52], [58, 86], [92, 122]],
 	reach: [11, 18],
 	gustAlong: [0.4, 1.3],
 	gustSide: [0.6, 1.6],
-	/** it also changes while time goes by */
 	slow: 0.3,
-} as const;
+} as const satisfies Windy;
 
 export class Wind {
 	private readonly along: number;
 	private readonly side: number;
 	private readonly phase: number;
 	private readonly slow: number;
+	/** m from the edge, where it's measured for the display */
+	private readonly boards: number[];
 	private readonly gusts: { x: number; reach: number; along: number; side: number }[];
 
-	/** `fixed`: this wind and no other, without gusts; `across` false: only along the hill, for the first jumps; `stretch`: of the gusts' places, 1 on a hill with K 120 */
-	constructor(random: () => number = Math.random, fixed?: Air, private readonly across = true, private readonly stretch = 1) {
+	/** `fixed`: this wind and no other, without gusts; `across` false: only along the hill, for the first jumps; `windy`: how much of it there is here */
+	constructor(random: () => number = Math.random, fixed?: Air, private readonly across = true, windy: Windy = W) {
 		const between = ([a, b]: readonly [number, number]) => a + (b - a) * random();
 		const sign = () => (random() < 0.5 ? -1 : 1);
-		this.along = fixed ? fixed.along : between(W.along);
-		this.side = fixed ? fixed.side : W.side * (random() * 2 - 1);
+		this.along = fixed ? fixed.along : between(windy.along);
+		this.side = fixed ? fixed.side : windy.side * (random() * 2 - 1);
 		this.phase = random() * Math.PI * 2;
-		this.slow = fixed ? 0 : W.slow;
-		this.gusts = fixed ? [] : W.gusts.map((at) => ({ x: between(at) * stretch, reach: between(W.reach), along: sign() * between(W.gustAlong), side: sign() * between(W.gustSide) }));
+		this.slow = fixed ? 0 : windy.slow;
+		this.gusts = fixed ? [] : windy.gusts.map((at) => ({ x: between(at), reach: between(windy.reach), along: sign() * between(windy.gustAlong), side: sign() * between(windy.gustSide) }));
+		const end = windy.gusts.at(-1)![1];
+		this.boards = [20, 45, 70, 95, 120].map((x) => (windy === W ? x : (x / 120) * end));
 	}
 
 	/** x: m from the edge, t: s */
@@ -59,7 +77,7 @@ export class Wind {
 
 	/** over the whole hill, as the boards beside it show it */
 	mean(t: number): Air {
-		const at = [20, 45, 70, 95, 120].map((x) => this.at(x * this.stretch, t));
+		const at = this.boards.map((x) => this.at(x, t));
 		const mean = (of: (a: Air) => number) => at.reduce((s, a) => s + of(a), 0) / at.length;
 		return { along: mean((a) => a.along), side: mean((a) => a.side) };
 	}

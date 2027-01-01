@@ -58,11 +58,13 @@ describe('Vikersund', () => {
 			expect(replay(hill, JSON.parse(JSON.stringify(f.tape))).distance).toBe(f.jump.distance);
 		}
 	});
-	test('has gusts all the way down, and leaves a player up who corrects one thing at a time', () => {
+	/** corrects one thing at a time, `late` s late: falls and telemarks, as shares */
+	const play = (on: Hill, late: number) => {
+		const n = 200;
 		let falls = 0;
-		const far: number[] = [];
-		for (let seed = 1; seed <= 200; seed++) {
-			const j = new Flight(hill, seed * 7919, true).jump;
+		let telemarks = 0;
+		for (let seed = 1; seed <= n; seed++) {
+			const j = new Flight(on, seed * 7919, true).jump;
 			const told: JumpInput[] = [];
 			while (j.phase !== 'slide') {
 				if (j.phase !== 'air') {
@@ -72,15 +74,36 @@ describe('Vikersund', () => {
 				const tilted = Math.abs(j.tilt) > Math.abs(j.attack - T.best);
 				const both = j.advice && j.sideAdvice;
 				told.push({ lean: both && tilted ? 0 : j.advice, steer: both && !tilted ? 0 : j.sideAdvice, action: j.landNow() });
-				j.step(told.length > 42 ? told.shift()! : { lean: 0, steer: 0, action: false }, DT);
+				j.step(told.length > late / DT ? told.shift()! : { lean: 0, steer: 0, action: false }, DT);
 			}
 			if (j.landing === 'fall') falls++;
-			else far.push(j.distance);
+			if (j.landing === 'telemark') telemarks++;
+			expect(j.distance).toBeLessThan(275);
 		}
-		expect(falls / 200).toBeLessThan(0.28);
-		expect(Math.max(...far)).toBeLessThan(275);
-		const wind = new Wind(seeded(3), undefined, true, spec.k / 120);
-		expect(Math.max(...Array.from({ length: 60 }, (_, i) => wind.gust(150 + i)))).toBeGreaterThan(0.5);
+		return { falls: falls / n, telemarks: telemarks / n };
+	};
+	test('its wind is harder than Oberstdorf\'s, but a quick player stays up', () => {
+		const first = HILLS[0]!;
+		const easy = play(new Hill(first.spec, first.site), 0.45);
+		const slow = play(hill, 0.45);
+		expect(slow.falls).toBeGreaterThan(easy.falls + 0.08);
+		expect(slow.falls).toBeLessThan(0.3);
+		const usual = play(hill, 0.35);
+		expect(usual.falls).toBeLessThan(0.12);
+		expect(usual.telemarks).toBeLessThan(0.85);
+		expect(play(hill, 0.25).falls).toBeLessThan(0.03);
+	});
+	test('has a gust in every part of the flight, and none comes at once', () => {
+		for (let seed = 1; seed < 40; seed++) {
+			const wind = new Wind(seeded(seed * 101), undefined, true, spec.wind);
+			for (const [a, b] of spec.wind!.gusts) expect(Math.max(...Array.from({ length: b - a + 1 }, (_, i) => wind.gust(a + i)))).toBeGreaterThan(0.9);
+			let was = wind.at(0, 0);
+			for (let x = 0; x < 240; x += 0.2) {
+				const air = wind.at(x, x / 28);
+				expect(Math.abs(air.side - was.side)).toBeLessThan(0.2);
+				was = air;
+			}
+		}
 	});
 	test('lies on the hillside: the land close under the inrun, no tree on it or beside it', () => {
 		for (let d = 3; d < hill.top; d++) {
